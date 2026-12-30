@@ -1,0 +1,6 @@
+{
+  "name": "India Visit",
+  "description": "Premium international travel concierge platform helping foreign travellers plan, understand, and experience travel in India.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

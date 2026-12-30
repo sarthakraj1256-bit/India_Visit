@@ -1,0 +1,91 @@
+@import "tailwindcss";
+
+@theme {
+  /* Core India Visit Design System */
+  --color-burgundy: #4A1220;
+  --color-burgundy-deep: #320A14;
+  --color-burgundy-soft: #641E2F;
+  --color-cream: #F8F3EA;
+  --color-cream-warm: #F1E8DA;
+  --color-cream-light: #FCF9F4;
+  --color-terracotta: #B65339;
+  --color-terracotta-dark: #97402A;
+  --color-gold: #C2994F;
+  --color-gold-soft: #DFC389;
+  --color-ink: #231817;
+  --color-ink-muted: #5C4B47;
+  --color-line: #E0D4C3;
+  --color-line-dark: rgba(248, 243, 234, 0.16);
+
+  /* Typography */
+  --font-display: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+  --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  /* Consistent Spacing & Radius Tokens */
+  --radius-card: 1rem;
+  --radius-media: 0.75rem;
+  --radius-btn: 0.5rem;
+
+  /* Subtle Editorial Shadows */
+  --shadow-card: 0 12px 32px -18px rgba(50, 10, 20, 0.22);
+  --shadow-drawer: -12px 0 40px -16px rgba(35, 24, 23, 0.28);
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-cream);
+    color: var(--color-ink);
+    overflow-x: clip;
+  }
+
+  body {
+    overflow-x: clip;
+    -webkit-tap-highlight-color: rgba(74, 18, 32, 0.12);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-editorial {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-terracotta);
+    outline-offset: 3px;
+  }
+
+  .on-dark :focus-visible {
+    outline-color: var(--color-gold-soft);
+  }
+}
+
+/* Custom hairline pattern used sparingly on editorial dividers */
+.editorial-rule {
+  height: 1px;
+  background: linear-gradient(
+    to right,
+    transparent,
+    rgba(194, 153, 79, 0.5) 18%,
+    rgba(194, 153, 79, 0.5) 82%,
+    transparent
+  );
+}
+
+/* Respect reduced-motion globally */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

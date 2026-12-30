@@ -1,0 +1,70 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // Global default-deny catch-all — never expose private objects publicly
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isSafeImageName(fileName) {
+      return fileName.matches('^[a-zA-Z0-9_\\-]{1,80}\\.(jpg|jpeg|png|webp)$');
+    }
+
+    function isSafeDocumentName(fileName) {
+      return fileName.matches('^[a-zA-Z0-9_\\-]{1,80}\\.(jpg|jpeg|png|webp|pdf)$');
+    }
+
+    function isAllowedImage() {
+      return request.resource.contentType in ['image/jpeg', 'image/png', 'image/webp'];
+    }
+
+    function isAllowedDocument() {
+      return request.resource.contentType in ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+    }
+
+    // Private user avatar (owner only, image extensions only, max 2 MB, blocks SVG/HTML/PDF)
+    match /users/{uid}/avatar/{fileName} {
+      allow read: if isSignedIn() && request.auth.uid == uid;
+      allow create, update: if isVerified()
+        && request.auth.uid == uid
+        && isSafeImageName(fileName)
+        && isAllowedImage()
+        && request.resource.size > 0
+        && request.resource.size <= 2 * 1024 * 1024;
+      allow delete: if isVerified() && request.auth.uid == uid;
+    }
+
+    // Private traveller trip documents (owner only, max 10 MB, blocks SVG/HTML/executables)
+    match /users/{uid}/documents/{fileName} {
+      allow read: if isSignedIn() && request.auth.uid == uid;
+      allow create, update: if isVerified()
+        && request.auth.uid == uid
+        && isSafeDocumentName(fileName)
+        && isAllowedDocument()
+        && request.resource.size > 0
+        && request.resource.size <= 10 * 1024 * 1024;
+      allow delete: if isVerified() && request.auth.uid == uid;
+    }
+
+    // Private partner KYB verification files — strictly server/signed-URL managed
+    match /organisations/{orgId}/verification/{fileName} {
+      allow read, write: if false;
+    }
+
+    // Public editorial destination media (read-only from client; server/admin upload)
+    match /public/destinations/{destinationId}/{fileName} {
+      allow read: if true;
+      allow write: if false;
+    }
+  }
+}

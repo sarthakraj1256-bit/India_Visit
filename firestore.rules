@@ -1,0 +1,783 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------------------------------------------------------------
+    // Pillar 0: Global Default-Deny Safety Net
+    // ---------------------------------------------------------------
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------------
+    // Hardened Global Helpers (Eight Pillars)
+    // ---------------------------------------------------------------
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isVerified() { return isSignedIn() && request.auth.token.email_verified == true; }
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function isValidGrantId(id) {
+      return id is string && id.size() >= 3 && id.size() <= 257 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function isValidIsoDate(d) {
+      return d is string && d.matches('^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$');
+    }
+    function isValidE164Phone(phone) {
+      return phone is string && phone.matches('^\\+[1-9]\\d{6,14}$');
+    }
+    function isValidEmail(email) {
+      return email is string && email.size() >= 5 && email.size() <= 254 && email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$');
+    }
+    function isValidHttpsUrl(url) {
+      return url is string && url.size() >= 10 && url.size() <= 512 && url.matches('^https://[^\\s]+$');
+    }
+
+    function userDocPath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+
+    function userRoleDocPath(uid) {
+      return /databases/$(database)/documents/userRoles/$(uid);
+    }
+
+    function hasRoleDoc() {
+      return isSignedIn() && exists(userDocPath(request.auth.uid));
+    }
+
+    function currentUserData() {
+      return get(userDocPath(request.auth.uid)).data;
+    }
+
+    function isActiveUser() {
+      return hasRoleDoc() && currentUserData().status == 'active';
+    }
+
+    // Authoritative RBAC: prefers separated userRoles/{uid} doc if present,
+    // falls back to immutable users/{uid}.role for legacy/compatibility fixtures.
+    function currentRole() {
+      return exists(userRoleDocPath(request.auth.uid))
+        ? get(userRoleDocPath(request.auth.uid)).data.role
+        : currentUserData().role;
+    }
+
+    function currentOrganisationId() {
+      return exists(userRoleDocPath(request.auth.uid))
+        ? get(userRoleDocPath(request.auth.uid)).data.organisationId
+        : currentUserData().organisationId;
+    }
+
+    function hasRole(allowedRoles) {
+      return isActiveUser() && (currentRole() in allowedRoles);
+    }
+
+    function isAdmin() {
+      return hasRole(['admin', 'super_admin']);
+    }
+
+    function isSuperAdmin() {
+      return hasRole(['super_admin']);
+    }
+
+    function isSupportAgent() {
+      return hasRole(['support_agent']);
+    }
+
+    function isSupportOrAdmin() {
+      return hasRole(['support_agent', 'admin', 'super_admin']);
+    }
+
+    function isEditorOrAdmin() {
+      return hasRole(['content_editor', 'admin', 'super_admin']);
+    }
+
+    function isOrgMember(orgId) {
+      return isActiveUser()
+        && (currentRole() in ['partner_owner', 'partner_staff'])
+        && currentOrganisationId() == orgId;
+    }
+
+    // ---------------------------------------------------------------
+    // Ticket-Scoped Support PII Authorization (Server-Managed Grants)
+    // ---------------------------------------------------------------
+    function supportPiiGrantPath(targetUid, agentUid) {
+      return /databases/$(database)/documents/supportPiiGrants/$(targetUid + '_' + agentUid);
+    }
+
+    function hasTicketScopedPiiAccess(targetUid) {
+      return isSupportAgent()
+        && isValidId(targetUid)
+        && exists(supportPiiGrantPath(targetUid, request.auth.uid))
+        && get(supportPiiGrantPath(targetUid, request.auth.uid)).data.travellerUid == targetUid
+        && get(supportPiiGrantPath(targetUid, request.auth.uid)).data.agentUid == request.auth.uid
+        && get(supportPiiGrantPath(targetUid, request.auth.uid)).data.active == true
+        && get(supportPiiGrantPath(targetUid, request.auth.uid)).data.expiresAt is timestamp
+        && get(supportPiiGrantPath(targetUid, request.auth.uid)).data.expiresAt > request.time
+        && isValidId(get(supportPiiGrantPath(targetUid, request.auth.uid)).data.ticketId)
+        && exists(/databases/$(database)/documents/supportTickets/$(get(supportPiiGrantPath(targetUid, request.auth.uid)).data.ticketId))
+        && get(/databases/$(database)/documents/supportTickets/$(get(supportPiiGrantPath(targetUid, request.auth.uid)).data.ticketId)).data.ownerId == targetUid
+        && get(/databases/$(database)/documents/supportTickets/$(get(supportPiiGrantPath(targetUid, request.auth.uid)).data.ticketId)).data.assignedAgentUid == request.auth.uid
+        && !(get(/databases/$(database)/documents/supportTickets/$(get(supportPiiGrantPath(targetUid, request.auth.uid)).data.ticketId)).data.status in ['resolved', 'closed']);
+    }
+
+    // ---------------------------------------------------------------
+    // State-Machine Transition Policies
+    // ---------------------------------------------------------------
+    function isBookingStatus(status) {
+      return status in ['requested', 'reviewing', 'confirmed', 'declined', 'cancelled', 'completed'];
+    }
+
+    // Mirrors shared/constants/index.ts BOOKING_TRANSITIONS.
+    function isValidBookingTransition(fromStatus, toStatus) {
+      return (fromStatus == 'requested' && toStatus in ['reviewing', 'cancelled', 'declined'])
+        || (fromStatus == 'reviewing' && toStatus in ['confirmed', 'declined', 'cancelled'])
+        || (fromStatus == 'confirmed' && toStatus in ['completed', 'cancelled']);
+    }
+
+    function isValidTripTransition(fromStatus, toStatus) {
+      return fromStatus == toStatus
+        || (fromStatus == 'draft' && toStatus in ['planning', 'cancelled'])
+        || (fromStatus == 'planning' && toStatus in ['confirmed', 'cancelled'])
+        || (fromStatus == 'confirmed' && toStatus in ['in_progress', 'cancelled'])
+        || (fromStatus == 'in_progress' && toStatus in ['completed', 'cancelled']);
+    }
+
+    function isTicketStatus(status) {
+      return status in ['open', 'in_progress', 'waiting_user', 'resolved', 'closed'];
+    }
+
+    function isValidTicketTransition(fromStatus, toStatus) {
+      return fromStatus == toStatus
+        || (fromStatus == 'open' && toStatus in ['in_progress', 'waiting_user', 'resolved', 'closed'])
+        || (fromStatus == 'in_progress' && toStatus in ['waiting_user', 'resolved', 'closed'])
+        || (fromStatus == 'waiting_user' && toStatus in ['in_progress', 'resolved', 'closed'])
+        || (fromStatus == 'resolved' && toStatus == 'closed');
+    }
+
+    // ---------------------------------------------------------------
+    // Entity Validation Blueprints (Small, Structured, Referenced Docs)
+    // ---------------------------------------------------------------
+    function isValidUserCreate(data, uid) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'preferredLanguage', 'role', 'organisationId', 'status', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == uid
+        && data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 80
+        && data.role == 'traveller' // Prevents self-assigned privileged roles
+        && data.status == 'active'
+        && (!('organisationId' in data) || data.organisationId == null)
+        && (!('preferredLanguage' in data) || (data.preferredLanguage is string && data.preferredLanguage.size() <= 16))
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function isValidUserRoleDoc(data, uid) {
+      return data.keys().hasAll(['uid', 'role', 'organisationId', 'assignedBy', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'role', 'organisationId', 'assignedBy', 'updatedAt'])
+        && data.uid is string && data.uid == uid
+        && data.role in ['traveller', 'partner_owner', 'partner_staff', 'support_agent', 'content_editor', 'admin', 'super_admin']
+        && (data.organisationId == null || isValidId(data.organisationId))
+        && isValidId(data.assignedBy) && data.assignedBy == request.auth.uid
+        && data.updatedAt == request.time;
+    }
+
+    function isValidConsentRecord(data) {
+      return data.keys().hasAll(['ownerId', 'consentType', 'version', 'granted', 'recordedAt'])
+        && data.keys().hasOnly(['ownerId', 'consentType', 'version', 'granted', 'recordedAt'])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+        && data.consentType in ['privacy', 'terms', 'marketing', 'pii_processing', 'deactivation']
+        && data.version is string && data.version.size() >= 1 && data.version.size() <= 24
+        && data.granted is bool
+        && data.recordedAt == request.time;
+    }
+
+    function isValidEmergencyContact(ec) {
+      return ec is map
+        && ec.keys().hasAll(['name', 'relation', 'phone'])
+        && ec.keys().hasOnly(['name', 'relation', 'phone'])
+        && ec.name is string && ec.name.size() >= 2 && ec.name.size() <= 80
+        && ec.relation is string && ec.relation.size() >= 2 && ec.relation.size() <= 40
+        && isValidE164Phone(ec.phone);
+    }
+
+    function isValidTravellerProfile(data, uid) {
+      return data.keys().hasAll(['uid', 'nationalityCode', 'consentAcceptedAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'nationalityCode', 'phone', 'emergencyContact', 'dietaryNotes', 'accessibilityNotes', 'consentAcceptedAt', 'updatedAt'])
+        && data.uid is string && data.uid == uid
+        && data.nationalityCode is string && data.nationalityCode.matches('^[A-Z]{2}$')
+        && (!('phone' in data) || isValidE164Phone(data.phone))
+        && (!('emergencyContact' in data) || isValidEmergencyContact(data.emergencyContact))
+        && (!('dietaryNotes' in data) || (data.dietaryNotes is string && data.dietaryNotes.size() <= 300))
+        && (!('accessibilityNotes' in data) || (data.accessibilityNotes is string && data.accessibilityNotes.size() <= 300))
+        && data.updatedAt == request.time;
+    }
+
+    function isValidOrganisationCreate(data) {
+      return data.keys().hasAll(['ownerUid', 'name', 'region', 'category', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'name', 'region', 'category', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerUid) && data.ownerUid == request.auth.uid
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.region is string && data.region.size() >= 2 && data.region.size() <= 80
+        && data.category in ['hospitality', 'guide', 'transport', 'craft', 'wellness']
+        && data.status == 'pending'
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function isValidTrip(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'startDate', 'endDate', 'travellerCount', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'title', 'startDate', 'endDate', 'travellerCount', 'pace', 'budgetTier', 'status', 'notes', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 120
+        && isValidIsoDate(data.startDate)
+        && isValidIsoDate(data.endDate)
+        && data.endDate >= data.startDate
+        && data.travellerCount is int && data.travellerCount >= 1 && data.travellerCount <= 20
+        && (!('pace' in data) || data.pace in ['relaxed', 'balanced', 'active'])
+        && (!('budgetTier' in data) || data.budgetTier in ['boutique', 'luxury', 'ultra_luxury'])
+        && data.status in ['draft', 'planning', 'confirmed', 'in_progress', 'completed', 'cancelled']
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000))
+        && data.updatedAt == request.time;
+    }
+
+    function isValidItinerary(data) {
+      return data.keys().hasAll(['tripId', 'ownerId', 'title', 'days', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['tripId', 'ownerId', 'title', 'summary', 'dayCount', 'days', 'createdAt', 'updatedAt'])
+        && data.tripId is string && isValidId(data.tripId)
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 120
+        && (!('summary' in data) || (data.summary is string && data.summary.size() <= 600))
+        && (!('dayCount' in data) || (data.dayCount is int && data.dayCount >= 1 && data.dayCount <= 30))
+        && data.days is list && data.days.size() >= 1 && data.days.size() <= 30
+        && data.days[0] is map
+        && data.updatedAt == request.time;
+    }
+
+    function isValidProviderCreate(data) {
+      return data.keys().hasAll(['ownerUid', 'name', 'region', 'category', 'description', 'contactEmail', 'verificationStatus', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'name', 'region', 'category', 'description', 'contactEmail', 'verificationStatus', 'createdAt', 'updatedAt'])
+        && data.ownerUid is string && isValidId(data.ownerUid) && data.ownerUid == request.auth.uid
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.region is string && data.region.size() >= 2 && data.region.size() <= 80
+        && data.category in ['hospitality', 'guide', 'transport', 'craft', 'wellness']
+        && data.description is string && data.description.size() >= 10 && data.description.size() <= 1200
+        && isValidEmail(data.contactEmail)
+        && data.verificationStatus == 'pending'
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function isValidProviderUpdate(data) {
+      return data.keys().hasAll(['ownerUid', 'name', 'region', 'category', 'description', 'contactEmail', 'verificationStatus', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'name', 'region', 'category', 'description', 'contactEmail', 'verificationStatus', 'verificationReason', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.region is string && data.region.size() >= 2 && data.region.size() <= 80
+        && data.category in ['hospitality', 'guide', 'transport', 'craft', 'wellness']
+        && data.description is string && data.description.size() >= 10 && data.description.size() <= 1200
+        && isValidEmail(data.contactEmail)
+        && data.verificationStatus in ['pending', 'approved', 'rejected', 'suspended']
+        && (!('verificationReason' in data) || (data.verificationReason is string && data.verificationReason.size() >= 3 && data.verificationReason.size() <= 300))
+        && data.updatedAt == request.time;
+    }
+
+    function isValidProviderVerificationCreate(data) {
+      return data.keys().hasAll(['providerId', 'reviewerUid', 'decision', 'reason', 'verifiedAt'])
+        && data.keys().hasOnly(['providerId', 'reviewerUid', 'decision', 'reason', 'verifiedAt'])
+        && isValidId(data.providerId)
+        && exists(/databases/$(database)/documents/providers/$(data.providerId))
+        && isValidId(data.reviewerUid) && data.reviewerUid == request.auth.uid
+        && data.decision in ['approved', 'rejected', 'suspended', 'needs_info']
+        && data.reason is string && data.reason.size() >= 3 && data.reason.size() <= 500
+        && data.verifiedAt == request.time;
+    }
+
+    function isValidExperience(data) {
+      return data.keys().hasAll(['providerId', 'destinationId', 'title', 'category', 'durationMinutes', 'priceHintUsd', 'description', 'status', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['providerId', 'destinationId', 'title', 'category', 'durationMinutes', 'priceHintUsd', 'description', 'status', 'createdBy', 'createdAt', 'updatedAt'])
+        && isValidId(data.providerId)
+        && isValidId(data.destinationId)
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 120
+        && data.category in ['heritage', 'culinary', 'wellness', 'craft', 'nature', 'spiritual']
+        && data.durationMinutes is int && data.durationMinutes >= 15 && data.durationMinutes <= 1440
+        && (data.priceHintUsd is int || data.priceHintUsd is float) && data.priceHintUsd >= 0 && data.priceHintUsd <= 50000
+        && data.description is string && data.description.size() >= 10 && data.description.size() <= 2000
+        && data.status in ['draft', 'pending_review', 'published', 'suspended']
+        && isValidId(data.createdBy)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidBookingCreate(data) {
+      return data.keys().hasAll(['travellerId', 'tripId', 'experienceId', 'providerId', 'preferredDate', 'guestCount', 'status', 'idempotencyKey', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['travellerId', 'tripId', 'experienceId', 'providerId', 'preferredDate', 'guestCount', 'notes', 'status', 'idempotencyKey', 'createdAt', 'updatedAt'])
+        && data.travellerId is string && isValidId(data.travellerId)
+        && data.tripId is string && isValidId(data.tripId)
+        && data.experienceId is string && isValidId(data.experienceId)
+        && data.providerId is string && isValidId(data.providerId)
+        && isValidIsoDate(data.preferredDate)
+        && data.guestCount is int && data.guestCount >= 1 && data.guestCount <= 20
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 800))
+        && data.status == 'requested'
+        && data.idempotencyKey is string && data.idempotencyKey.size() >= 8 && data.idempotencyKey.size() <= 128
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function isValidPublicGuideContent(data, requiredKey) {
+      return data.keys().hasAll([requiredKey, 'title', 'summary', 'officialSourceUrl', 'status', 'updatedAt'])
+        && data.keys().hasOnly([requiredKey, 'title', 'summary', 'details', 'officialSourceUrl', 'status', 'updatedAt'])
+        && data[requiredKey] is string && data[requiredKey].size() >= 2 && data[requiredKey].size() <= 60
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 140
+        && data.summary is string && data.summary.size() >= 10 && data.summary.size() <= 600
+        && (!('details' in data) || (data.details is string && data.details.size() <= 4000))
+        && isValidHttpsUrl(data.officialSourceUrl)
+        && data.status in ['draft', 'published', 'archived']
+        && data.updatedAt == request.time;
+    }
+
+    function isValidIntegrationConfig(data) {
+      // Strictly non-secret configuration only — private keys/tokens forbidden by hasOnly.
+      return data.keys().hasAll(['provider', 'enabled', 'mode', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['provider', 'enabled', 'mode', 'notes', 'updatedBy', 'updatedAt'])
+        && data.provider is string && data.provider.size() >= 2 && data.provider.size() <= 60
+        && data.enabled is bool
+        && data.mode in ['disabled', 'sandbox', 'production']
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 400))
+        && isValidId(data.updatedBy) && data.updatedBy == request.auth.uid
+        && data.updatedAt == request.time;
+    }
+
+    function isValidTicketMessage(msg, expectedSenderUid) {
+      return msg is map
+        && msg.keys().hasAll(['senderUid', 'body', 'sentAt'])
+        && msg.keys().hasOnly(['senderUid', 'body', 'sentAt'])
+        && msg.senderUid is string && msg.senderUid == expectedSenderUid
+        && msg.body is string && msg.body.size() >= 1 && msg.body.size() <= 2000
+        && msg.sentAt is timestamp;
+    }
+
+    function isValidTicketCreate(data) {
+      return data.keys().hasAll(['ownerId', 'subject', 'category', 'priority', 'status', 'assignedAgentUid', 'messages', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'subject', 'category', 'priority', 'status', 'assignedAgentUid', 'messages', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+        && data.subject is string && data.subject.size() >= 4 && data.subject.size() <= 140
+        && data.category in ['planning', 'booking', 'safety', 'account', 'technical']
+        && data.priority in ['low', 'normal', 'high', 'urgent']
+        && data.status == 'open'
+        && data.assignedAgentUid == null
+        && data.messages is list && data.messages.size() == 1
+        && isValidTicketMessage(data.messages[0], request.auth.uid)
+        && data.messages[0].body.size() >= 5
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    // ---------------------------------------------------------------
+    // 1. Users & Account Deactivation Workflow
+    // ---------------------------------------------------------------
+    match /users/{uid} {
+      allow get: if isValidId(uid) && isSignedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) && isVerified() && request.auth.uid == uid && isValidUserCreate(incoming(), uid);
+      allow update: if isValidId(uid) && isVerified() && (
+        (request.auth.uid == uid
+          && existing().status == 'active'
+          && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'preferredLanguage', 'updatedAt'])
+          && incoming().displayName is string && incoming().displayName.size() >= 2 && incoming().displayName.size() <= 80
+          && incoming().updatedAt == request.time)
+        // Self-initiated deactivation only (cannot set 'suspended' or reactivate self)
+        || (request.auth.uid == uid
+          && existing().status == 'active'
+          && incoming().status == 'deactivated'
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'deactivatedAt', 'deactivationReason', 'updatedAt'])
+          && (!('deactivationReason' in incoming()) || (incoming().deactivationReason is string && incoming().deactivationReason.size() <= 200))
+          && incoming().deactivatedAt == request.time
+          && incoming().updatedAt == request.time)
+        || (isSuperAdmin() && incoming().updatedAt == request.time)
+        || (isAdmin()
+          && !(existing().role in ['admin', 'super_admin'])
+          && !(incoming().role in ['admin', 'super_admin'])
+          && incoming().updatedAt == request.time)
+      );
+      allow delete: if false;
+    }
+
+    // ---------------------------------------------------------------
+    // 2. Separated Authoritative Role Assignments (userRoles)
+    // ---------------------------------------------------------------
+    match /userRoles/{uid} {
+      allow get: if isValidId(uid) && isSignedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isValidId(uid) && isVerified() && isSuperAdmin()
+        && isValidUserRoleDoc(incoming(), uid);
+      allow delete: if false;
+    }
+
+    // ---------------------------------------------------------------
+    // 3. Support PII Grants (Server-Managed, Ticket-Scoped, Time-Limited)
+    // ---------------------------------------------------------------
+    match /supportPiiGrants/{grantId} {
+      allow get: if isValidGrantId(grantId) && isSignedIn()
+        && (isAdmin() || (isSupportAgent() && existing().agentUid == request.auth.uid));
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // ---------------------------------------------------------------
+    // 4. Traveller Profiles (Strict PII Isolation + Ticket-Scoped Support)
+    // ---------------------------------------------------------------
+    match /travellerProfiles/{uid} {
+      allow get: if isValidId(uid) && isSignedIn()
+        && (request.auth.uid == uid || isAdmin() || hasTicketScopedPiiAccess(uid));
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) && isVerified() && request.auth.uid == uid
+        && isValidTravellerProfile(incoming(), uid)
+        && incoming().consentAcceptedAt == request.time;
+      allow update: if isValidId(uid) && isVerified() && request.auth.uid == uid
+        && isValidTravellerProfile(incoming(), uid)
+        && incoming().uid == existing().uid
+        && incoming().consentAcceptedAt == existing().consentAcceptedAt;
+      allow delete: if isValidId(uid) && isVerified() && (request.auth.uid == uid || isSuperAdmin());
+    }
+
+    // ---------------------------------------------------------------
+    // 5. Consent Records (Immutable Append-Only Privacy Ledger)
+    // ---------------------------------------------------------------
+    match /consentRecords/{recordId} {
+      allow get: if isValidId(recordId) && isSignedIn()
+        && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn()
+        && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(recordId) && isVerified()
+        && isValidConsentRecord(incoming());
+      allow update, delete: if false;
+    }
+
+    // ---------------------------------------------------------------
+    // 6. Organisations & Organisation Memberships
+    // ---------------------------------------------------------------
+    match /organisations/{orgId} {
+      allow get: if isValidId(orgId) && isSignedIn()
+        && (existing().ownerUid == request.auth.uid || isOrgMember(orgId) || isSupportOrAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(orgId) && isVerified()
+        && isValidOrganisationCreate(incoming());
+      allow update: if isValidId(orgId) && isVerified() && isAdmin()
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().status in ['pending', 'active', 'suspended']
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /organisationMembers/{membershipId} {
+      allow get: if isValidId(membershipId)
+        && (isOrgMember(existing().organisationId) || isAdmin());
+      allow list: if isAdmin();
+      allow write: if false;
+    }
+
+    // ---------------------------------------------------------------
+    // 7. Trips & Itineraries (Owner-scoped + Parent Trip Terminal Lock)
+    // ---------------------------------------------------------------
+    match /trips/{tripId} {
+      allow get: if isValidId(tripId) && isSignedIn()
+        && (existing().ownerId == request.auth.uid || isSupportOrAdmin());
+      allow list: if isSignedIn()
+        && (resource.data.ownerId == request.auth.uid || isSupportOrAdmin());
+      allow create: if isValidId(tripId) && isVerified()
+        && isValidTrip(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().status == 'draft'
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(tripId) && isVerified()
+        && isValidTrip(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && !(existing().status in ['completed', 'cancelled'])
+        && isValidTripTransition(existing().status, incoming().status)
+        && (
+          isAdmin()
+          || (existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'startDate', 'endDate', 'travellerCount', 'pace', 'budgetTier', 'status', 'notes', 'updatedAt']))
+        );
+      allow delete: if isValidId(tripId) && isVerified()
+        && ((existing().ownerId == request.auth.uid && existing().status == 'draft') || isAdmin());
+    }
+
+    match /itineraries/{itineraryId} {
+      allow get: if isValidId(itineraryId) && isSignedIn()
+        && (existing().ownerId == request.auth.uid || isSupportOrAdmin());
+      allow list: if isSignedIn()
+        && (resource.data.ownerId == request.auth.uid || isSupportOrAdmin());
+      allow create: if isValidId(itineraryId) && isVerified()
+        && isValidItinerary(incoming())
+        && incoming().ownerId == request.auth.uid
+        && exists(/databases/$(database)/documents/trips/$(incoming().tripId))
+        && get(/databases/$(database)/documents/trips/$(incoming().tripId)).data.ownerId == request.auth.uid
+        && !(get(/databases/$(database)/documents/trips/$(incoming().tripId)).data.status in ['completed', 'cancelled'])
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(itineraryId) && isVerified()
+        && isValidItinerary(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().tripId == existing().tripId
+        && incoming().createdAt == existing().createdAt
+        && exists(/databases/$(database)/documents/trips/$(existing().tripId))
+        && !(get(/databases/$(database)/documents/trips/$(existing().tripId)).data.status in ['completed', 'cancelled'])
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'summary', 'dayCount', 'days', 'updatedAt']);
+      allow delete: if isValidId(itineraryId) && isAdmin();
+    }
+
+    // ---------------------------------------------------------------
+    // 8. Public Editorial Catalog (Destinations, Visa, Customs)
+    // ---------------------------------------------------------------
+    match /destinations/{destinationId} {
+      allow get: if isValidId(destinationId) && (existing().status == 'published' || isEditorOrAdmin());
+      allow list: if resource.data.status == 'published' || isEditorOrAdmin();
+      allow create, update: if isValidId(destinationId) && isVerified() && isEditorOrAdmin()
+        && incoming().updatedAt == request.time;
+      allow delete: if isSuperAdmin();
+    }
+
+    match /visaContent/{docId} {
+      allow get: if isValidId(docId) && (existing().status == 'published' || isEditorOrAdmin());
+      allow list: if resource.data.status == 'published' || isEditorOrAdmin();
+      allow create, update: if isValidId(docId) && isVerified() && isEditorOrAdmin()
+        && isValidPublicGuideContent(incoming(), 'countryCode');
+      allow delete: if isSuperAdmin();
+    }
+
+    match /customsContent/{docId} {
+      allow get: if isValidId(docId) && (existing().status == 'published' || isEditorOrAdmin());
+      allow list: if resource.data.status == 'published' || isEditorOrAdmin();
+      allow create, update: if isValidId(docId) && isVerified() && isEditorOrAdmin()
+        && isValidPublicGuideContent(incoming(), 'category');
+      allow delete: if isSuperAdmin();
+    }
+
+    // ---------------------------------------------------------------
+    // 9. Providers, Provider Verifications & Experiences
+    // ---------------------------------------------------------------
+    match /providers/{providerId} {
+      allow get: if isValidId(providerId)
+        && (isOrgMember(providerId) || isSupportOrAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(providerId) && isVerified()
+        && isValidProviderCreate(incoming());
+      allow update: if isValidId(providerId) && isVerified() && isAdmin()
+        && isValidProviderUpdate(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['verificationStatus', 'verificationReason', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /providerVerifications/{verificationId} {
+      allow get: if isValidId(verificationId) && isSignedIn()
+        && (isOrgMember(existing().providerId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(verificationId) && isVerified() && isAdmin()
+        && isValidProviderVerificationCreate(incoming());
+      allow update, delete: if false; // Immutable verification record
+    }
+
+    match /experiences/{experienceId} {
+      allow get: if isValidId(experienceId)
+        && (existing().status == 'published' || isOrgMember(existing().providerId) || isEditorOrAdmin());
+      allow list: if resource.data.status == 'published' || isEditorOrAdmin();
+      allow create: if isValidId(experienceId) && isVerified()
+        && isValidExperience(incoming())
+        && (isOrgMember(incoming().providerId) || isEditorOrAdmin())
+        && exists(/databases/$(database)/documents/providers/$(incoming().providerId))
+        && exists(/databases/$(database)/documents/destinations/$(incoming().destinationId))
+        && incoming().createdBy == request.auth.uid
+        && incoming().status == 'draft'
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(experienceId) && isVerified()
+        && isValidExperience(incoming())
+        && incoming().providerId == existing().providerId
+        && incoming().destinationId == existing().destinationId
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'durationMinutes', 'priceHintUsd', 'description', 'status', 'updatedAt'])
+        && (
+          isEditorOrAdmin()
+          || (isOrgMember(existing().providerId)
+            && existing().status in ['draft', 'pending_review']
+            && incoming().status in ['draft', 'pending_review'])
+        );
+      allow delete: if isSuperAdmin();
+    }
+
+    // ---------------------------------------------------------------
+    // 10. Bookings (bookingRequests + bookings alias) & bookingEvents
+    // ---------------------------------------------------------------
+    match /bookingRequests/{bookingId} {
+      allow get: if isValidId(bookingId) && isSignedIn() && (
+        existing().travellerId == request.auth.uid
+        || isOrgMember(existing().providerId)
+        || isSupportOrAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.travellerId == request.auth.uid
+        || isOrgMember(resource.data.providerId)
+        || isSupportOrAdmin()
+      );
+      allow create: if isValidId(bookingId) && isVerified()
+        && isValidBookingCreate(incoming())
+        && incoming().travellerId == request.auth.uid
+        && exists(/databases/$(database)/documents/trips/$(incoming().tripId))
+        && get(/databases/$(database)/documents/trips/$(incoming().tripId)).data.ownerId == request.auth.uid
+        && exists(/databases/$(database)/documents/experiences/$(incoming().experienceId))
+        && get(/databases/$(database)/documents/experiences/$(incoming().experienceId)).data.status == 'published'
+        && get(/databases/$(database)/documents/experiences/$(incoming().experienceId)).data.providerId == incoming().providerId;
+      allow update: if isValidId(bookingId) && isVerified()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && incoming().updatedAt == request.time
+        && isBookingStatus(incoming().status)
+        && !(existing().status in ['declined', 'cancelled', 'completed'])
+        && isValidBookingTransition(existing().status, incoming().status)
+        && (
+          (existing().travellerId == request.auth.uid && incoming().status == 'cancelled')
+          || (isOrgMember(existing().providerId) && (
+            (existing().status == 'requested' && incoming().status in ['reviewing', 'declined'])
+            || (existing().status == 'reviewing' && incoming().status in ['confirmed', 'declined'])
+            || (existing().status == 'confirmed' && incoming().status in ['completed', 'cancelled'])
+          ))
+          || (isSupportOrAdmin() && isValidBookingTransition(existing().status, incoming().status))
+        );
+      allow delete: if false;
+    }
+
+    // Legacy compatibility alias with identical strict guards
+    match /bookings/{bookingId} {
+      allow get: if isValidId(bookingId) && isSignedIn() && (
+        existing().travellerId == request.auth.uid
+        || isOrgMember(existing().providerId)
+        || isSupportOrAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.travellerId == request.auth.uid
+        || isOrgMember(resource.data.providerId)
+        || isSupportOrAdmin()
+      );
+      allow create: if isValidId(bookingId) && isVerified()
+        && isValidBookingCreate(incoming())
+        && incoming().travellerId == request.auth.uid
+        && exists(/databases/$(database)/documents/trips/$(incoming().tripId))
+        && get(/databases/$(database)/documents/trips/$(incoming().tripId)).data.ownerId == request.auth.uid
+        && exists(/databases/$(database)/documents/experiences/$(incoming().experienceId))
+        && get(/databases/$(database)/documents/experiences/$(incoming().experienceId)).data.status == 'published'
+        && get(/databases/$(database)/documents/experiences/$(incoming().experienceId)).data.providerId == incoming().providerId;
+      allow update: if isValidId(bookingId) && isVerified()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && incoming().updatedAt == request.time
+        && isBookingStatus(incoming().status)
+        && !(existing().status in ['declined', 'cancelled', 'completed'])
+        && isValidBookingTransition(existing().status, incoming().status)
+        && (
+          (existing().travellerId == request.auth.uid && incoming().status == 'cancelled')
+          || (isOrgMember(existing().providerId) && (
+            (existing().status == 'requested' && incoming().status in ['reviewing', 'declined'])
+            || (existing().status == 'reviewing' && incoming().status in ['confirmed', 'declined'])
+            || (existing().status == 'confirmed' && incoming().status in ['completed', 'cancelled'])
+          ))
+          || (isSupportOrAdmin() && isValidBookingTransition(existing().status, incoming().status))
+        );
+      allow delete: if false;
+    }
+
+    match /bookingEvents/{eventId} {
+      allow get: if isValidId(eventId) && isSignedIn() && (
+        existing().travellerId == request.auth.uid
+        || isOrgMember(existing().providerId)
+        || isSupportOrAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.travellerId == request.auth.uid
+        || isOrgMember(resource.data.providerId)
+        || isSupportOrAdmin()
+      );
+      allow create, update, delete: if false; // Server/Cloud Function append-only event log
+    }
+
+    // ---------------------------------------------------------------
+    // 11. Support Tickets & Notifications
+    // ---------------------------------------------------------------
+    match /supportTickets/{ticketId} {
+      allow get: if isValidId(ticketId) && isSignedIn()
+        && (existing().ownerId == request.auth.uid || isSupportOrAdmin());
+      allow list: if isSignedIn()
+        && (resource.data.ownerId == request.auth.uid || isSupportOrAdmin());
+      allow create: if isValidId(ticketId) && isVerified()
+        && isValidTicketCreate(incoming());
+      allow update: if isValidId(ticketId) && isVerified()
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && existing().status != 'closed'
+        && existing().messages is list && existing().messages.size() >= 1
+        && (
+          (existing().ownerId == request.auth.uid
+            && !(existing().status in ['resolved', 'closed'])
+            && incoming().diff(existing()).affectedKeys().hasOnly(['messages', 'updatedAt'])
+            && incoming().messages is list
+            && incoming().messages.size() == existing().messages.size() + 1
+            && incoming().messages.size() <= 50
+            && incoming().messages[0] == existing().messages[0]
+            && isValidTicketMessage(incoming().messages[incoming().messages.size() - 1], request.auth.uid))
+          || (isSupportOrAdmin()
+            && isTicketStatus(incoming().status)
+            && isValidTicketTransition(existing().status, incoming().status)
+            && incoming().priority in ['low', 'normal', 'high', 'urgent']
+            && (incoming().assignedAgentUid == null || isValidId(incoming().assignedAgentUid))
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'priority', 'assignedAgentUid', 'messages', 'updatedAt'])
+            && incoming().messages is list
+            && incoming().messages.size() >= existing().messages.size()
+            && incoming().messages.size() <= existing().messages.size() + 1
+            && incoming().messages.size() <= 50
+            && incoming().messages[0] == existing().messages[0]
+            && (incoming().messages.size() == existing().messages.size()
+              || isValidTicketMessage(incoming().messages[incoming().messages.size() - 1], request.auth.uid))
+            && (isAdmin()
+              || (isSupportAgent()
+                && (existing().assignedAgentUid == null || existing().assignedAgentUid == request.auth.uid)
+                && incoming().assignedAgentUid == request.auth.uid)))
+        );
+      allow delete: if false;
+    }
+
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isSignedIn()
+        && existing().recipientUid == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.recipientUid == request.auth.uid;
+      allow update: if isValidId(notificationId) && isSignedIn()
+        && existing().recipientUid == request.auth.uid
+        && incoming().diff(existing()).affectedKeys().hasOnly(['read'])
+        && incoming().read is bool;
+      allow create, delete: if false;
+    }
+
+    // ---------------------------------------------------------------
+    // 12. Audit Logs, Integration Configs & Idempotency Keys
+    // ---------------------------------------------------------------
+    match /auditLogs/{logId} {
+      allow read: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /integrationConfigs/{configId} {
+      allow read: if isAdmin();
+      allow create, update: if isValidId(configId) && isVerified() && isSuperAdmin()
+        && isValidIntegrationConfig(incoming());
+      allow delete: if false;
+    }
+
+    match /idempotencyKeys/{keyHash} {
+      allow read, write: if false;
+    }
+  }
+}

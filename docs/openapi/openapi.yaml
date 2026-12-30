@@ -1,0 +1,480 @@
+openapi: 3.1.0
+info:
+  title: India Visit Secure Backend API
+  version: 1.0.0
+  description: |
+    Versioned REST API for India Visit. All protected endpoints require a verified Firebase Authentication ID token
+    passed as a Bearer token. Privileged roles (admin, super_admin) require MFA claim verification when enabled.
+servers:
+  - url: /api/v1
+    description: Current environment origin
+security:
+  - firebaseBearer: []
+tags:
+  - name: Health
+  - name: Auth
+  - name: Users
+  - name: TravellerProfiles
+  - name: Trips
+  - name: Itineraries
+  - name: Destinations
+  - name: Providers
+  - name: Experiences
+  - name: Bookings
+  - name: Partners
+  - name: Support
+  - name: Notifications
+  - name: Concierge
+  - name: Admin
+  - name: Audit
+components:
+  securitySchemes:
+    firebaseBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    appCheck:
+      type: apiKey
+      in: header
+      name: X-Firebase-AppCheck
+  schemas:
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, requestId]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            requestId: { type: string }
+            details:
+              type: array
+              items:
+                type: object
+                properties:
+                  field: { type: string }
+                  issue: { type: string }
+    PaginationMeta:
+      type: object
+      properties:
+        requestId: { type: string }
+        timestamp: { type: string, format: date-time }
+        limit: { type: integer }
+        nextCursor: { type: string, nullable: true }
+        hasMore: { type: boolean }
+paths:
+  /health/live:
+    get:
+      tags: [Health]
+      security: []
+      summary: Liveness probe
+      responses:
+        '200': { description: Service alive }
+  /health/ready:
+    get:
+      tags: [Health]
+      security: []
+      summary: Readiness and configuration flag summary (no secrets)
+      responses:
+        '200': { description: Service readiness summary }
+  /openapi.json:
+    get:
+      tags: [Health]
+      security: []
+      summary: Returns parsed OpenAPI 3.1 contract as JSON
+      responses:
+        '200': { description: OpenAPI JSON }
+  /auth/session:
+    get:
+      tags: [Auth]
+      summary: Verify token and inspect authoritative role and MFA state
+      responses:
+        '200': { description: Active session }
+        '401': { description: Unauthenticated }
+  /auth/register-profile:
+    post:
+      tags: [Auth]
+      summary: Create initial traveller account record (role locked to traveller)
+      responses:
+        '201': { description: Profile created }
+        '400': { description: Validation error or forbidden extra fields }
+  /users/me:
+    get:
+      tags: [Users]
+      summary: Read own user metadata
+      responses:
+        '200': { description: User record }
+    patch:
+      tags: [Users]
+      summary: Update own displayName or preferredLanguage only
+      responses:
+        '200': { description: Updated user record }
+  /users:
+    get:
+      tags: [Users]
+      summary: Paginated user directory (admin / super_admin only)
+      responses:
+        '200': { description: Paginated users }
+        '403': { description: Forbidden }
+  /users/{userId}:
+    get:
+      tags: [Users]
+      summary: Read user record (owner, admin, or super_admin)
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: User record }
+        '403': { description: Forbidden }
+  /traveller-profiles/me:
+    get:
+      tags: [TravellerProfiles]
+      summary: Read own private PII traveller profile
+      responses:
+        '200': { description: Profile }
+    put:
+      tags: [TravellerProfiles]
+      summary: Create or update own traveller profile (requires explicit consent)
+      responses:
+        '200': { description: Updated }
+        '201': { description: Created }
+  /traveller-profiles/{userId}:
+    get:
+      tags: [TravellerProfiles]
+      summary: Read traveller PII (owner, support_agent, admin, super_admin; audited)
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Traveller profile }
+        '403': { description: Forbidden }
+  /trips:
+    get:
+      tags: [Trips]
+      summary: List own trips (or all for support/admin)
+      responses:
+        '200': { description: Paginated trips }
+    post:
+      tags: [Trips]
+      summary: Create trip owned by authenticated caller
+      responses:
+        '201': { description: Created trip }
+  /trips/{id}:
+    get:
+      tags: [Trips]
+      summary: Get trip by ID (owner/support/admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Trip }
+    patch:
+      tags: [Trips]
+      summary: Update trip (terminal-locked when completed/cancelled)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Updated trip }
+        '409': { description: Terminal state locked }
+  /itineraries:
+    post:
+      tags: [Itineraries]
+      summary: Create itinerary linked to caller-owned trip
+      responses:
+        '201': { description: Created }
+  /itineraries/{id}:
+    get:
+      tags: [Itineraries]
+      summary: Get itinerary by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Itinerary }
+    patch:
+      tags: [Itineraries]
+      summary: Update itinerary (blocked if parent trip terminal)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Updated }
+  /destinations:
+    get:
+      tags: [Destinations]
+      security: []
+      summary: List published destinations with filter, sort, and cursor pagination
+      responses:
+        '200': { description: Published destinations }
+    post:
+      tags: [Destinations]
+      summary: Create destination (content_editor, admin, super_admin)
+      responses:
+        '201': { description: Created }
+  /destinations/{slug}:
+    get:
+      tags: [Destinations]
+      security: []
+      summary: Read single published destination by slug
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Destination }
+  /providers:
+    get:
+      tags: [Providers]
+      security: []
+      summary: List approved providers (private contactEmail omitted)
+      responses:
+        '200': { description: Approved providers }
+    post:
+      tags: [Providers]
+      summary: Submit new provider application (status forced to pending)
+      responses:
+        '201': { description: Application submitted }
+  /providers/{id}:
+    get:
+      tags: [Providers]
+      summary: Read full provider record (org member or support/admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Provider }
+  /experiences:
+    get:
+      tags: [Experiences]
+      security: []
+      summary: List published experiences with filtering and pagination
+      responses:
+        '200': { description: Published experiences }
+    post:
+      tags: [Experiences]
+      summary: Create draft experience scoped to caller organisation
+      responses:
+        '201': { description: Created draft }
+  /experiences/{id}/status:
+    patch:
+      tags: [Experiences]
+      summary: Publish/suspend experience (content_editor, admin, super_admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Updated status }
+  /bookings:
+    get:
+      tags: [Bookings]
+      summary: List bookings scoped by traveller, partner org, or support/admin
+      responses:
+        '200': { description: Paginated bookings }
+    post:
+      tags: [Bookings]
+      summary: Create booking request (rate-limited, Idempotency-Key required)
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 8, maxLength: 128 }
+      responses:
+        '201': { description: Booking request created (or replayed safely) }
+        '400': { description: Missing/invalid Idempotency-Key or payload }
+        '429': { description: Rate limited }
+  /bookings/{id}/status:
+    patch:
+      tags: [Bookings]
+      summary: Transition booking status along validated state machine
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Status updated }
+        '409': { description: Invalid/terminal state transition }
+  /partners/organisations/{orgId}/members:
+    get:
+      tags: [Partners]
+      summary: List active members for authorised organisation
+      parameters:
+        - name: orgId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Member list }
+    post:
+      tags: [Partners]
+      summary: Invite partner_staff inside own organisation
+      parameters:
+        - name: orgId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '201': { description: Staff member added }
+  /support/tickets:
+    get:
+      tags: [Support]
+      summary: List own tickets or all for support/admin
+      responses:
+        '200': { description: Ticket list }
+    post:
+      tags: [Support]
+      summary: Create support ticket
+      responses:
+        '201': { description: Ticket created }
+  /support/tickets/{id}/messages:
+    post:
+      tags: [Support]
+      summary: Append message to accessible ticket
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '201': { description: Message appended }
+  /support/tickets/{id}:
+    patch:
+      tags: [Support]
+      summary: Triage/update ticket (support_agent, admin, super_admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Ticket updated }
+  /notifications:
+    get:
+      tags: [Notifications]
+      summary: List caller-owned notifications
+      responses:
+        '200': { description: Notifications }
+    post:
+      tags: [Notifications]
+      summary: Send notification (support_agent, admin, super_admin)
+      responses:
+        '201': { description: Notification queued }
+  /notifications/{id}/read:
+    patch:
+      tags: [Notifications]
+      summary: Mark own notification read
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Marked read }
+  /concierge/chat:
+    post:
+      tags: [Concierge]
+      summary: Server-side Gemini concierge reply (rate-limited, store:false)
+      responses:
+        '200': { description: Concierge reply }
+        '429': { description: Rate limited }
+        '503': { description: AI key not configured }
+  /concierge/cultural-brief:
+    post:
+      tags: [Concierge]
+      summary: Stateless cultural orientation brief
+      responses:
+        '200': { description: Cultural brief }
+  /admin/uploads/validate:
+    post:
+      tags: [Admin]
+      summary: Validate file upload metadata (MIME allowlist, size limit, safe filename)
+      responses:
+        '200': { description: Accepted metadata }
+        '400': { description: Rejected unsafe file metadata }
+  /admin/overview:
+    get:
+      tags: [Admin]
+      summary: Operational counts (admin / super_admin)
+      responses:
+        '200': { description: Overview counts }
+  /admin/users/{userId}/role:
+    patch:
+      tags: [Admin]
+      summary: Assign role (only super_admin may grant/revoke admin or super_admin)
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Role updated }
+        '403': { description: Forbidden privilege escalation }
+  /admin/users/{userId}/status:
+    patch:
+      tags: [Admin]
+      summary: Suspend or reactivate user account
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Account status updated }
+  /admin/providers/{id}/status:
+    patch:
+      tags: [Admin]
+      summary: Approve, reject, or suspend provider organisation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Provider status updated }
+  /audit/logs:
+    get:
+      tags: [Audit]
+      summary: Paginated read-only audit log query (admin / super_admin)
+      responses:
+        '200': { description: Audit logs }
+  /audit/logs/{id}:
+    patch:
+      tags: [Audit]
+      summary: Explicitly rejected (audit logs are append-only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '403': { description: Immutable audit record }
+    delete:
+      tags: [Audit]
+      summary: Explicitly rejected (audit logs are append-only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '403': { description: Immutable audit record }
