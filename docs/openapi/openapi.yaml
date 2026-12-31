@@ -142,6 +142,13 @@ paths:
       responses:
         '200': { description: Updated }
         '201': { description: Created }
+  /traveller-profiles/me/saved:
+    patch:
+      tags: [TravellerProfiles]
+      summary: Add or remove a saved destination or experience ID on own profile
+      responses:
+        '200': { description: Updated saved items }
+        '404': { description: Traveller profile not yet created }
   /traveller-profiles/{userId}:
     get:
       tags: [TravellerProfiles]
@@ -188,6 +195,16 @@ paths:
         '200': { description: Updated trip }
         '409': { description: Terminal state locked }
   /itineraries:
+    get:
+      tags: [Itineraries]
+      summary: List own itineraries (filterable by tripId; support/admin can view all)
+      parameters:
+        - name: tripId
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        '200': { description: Paginated itineraries }
     post:
       tags: [Itineraries]
       summary: Create itinerary linked to caller-owned trip

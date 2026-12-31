@@ -125,7 +125,16 @@ export function createTripsRouter(store: DataStore): Router {
 
         const updated = {
           ...existing,
-          ...req.body,
+          ...(req.body.title !== undefined ? { title: req.body.title as string } : {}),
+          ...(req.body.startDate !== undefined ? { startDate: req.body.startDate as string } : {}),
+          ...(req.body.endDate !== undefined ? { endDate: req.body.endDate as string } : {}),
+          ...(req.body.travellerCount !== undefined
+            ? { travellerCount: req.body.travellerCount as number }
+            : {}),
+          ...(req.body.pace !== undefined ? { pace: req.body.pace } : {}),
+          ...(req.body.budgetTier !== undefined ? { budgetTier: req.body.budgetTier } : {}),
+          ...(req.body.status !== undefined ? { status: req.body.status } : {}),
+          ...(req.body.notes !== undefined ? { notes: req.body.notes as string } : {}),
           ownerId: existing.ownerId, // immutable
           createdAt: existing.createdAt, // immutable
           updatedAt: new Date().toISOString(),

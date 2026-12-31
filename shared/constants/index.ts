@@ -26,6 +26,14 @@ export const ALLOWED_UPLOAD_MIME_TYPES = {
   document: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'],
 } as const;
 
+export const EXTENSION_TO_MIME: Readonly<Record<string, string>> = {
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  pdf: 'application/pdf',
+};
+
 export const BLOCKED_EXTENSION_REGEX = /\.(svg|html|htm|js|mjs|cjs|php|sh|exe|bat|cmd|zip|xml)$/i;
 
 export const BOOKING_TRANSITIONS: Record<string, readonly string[]> = {

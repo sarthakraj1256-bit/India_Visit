@@ -2,18 +2,55 @@ import { Router } from 'express';
 import {
   createItinerarySchema,
   idParamSchema,
+  idString,
+  paginationQuerySchema,
   updateItinerarySchema,
 } from '../../../shared/schemas';
 import { TRIP_TERMINAL_STATUSES } from '../../../shared/constants';
 import type { DataStore } from '../../repositories/store';
 import { getAuth } from '../../middleware/auth';
 import { assertOwnerOrRoles, requirePermission, requireVerifiedEmail } from '../../middleware/rbac';
-import { validateBody, validateParams } from '../../middleware/validate';
+import { validateBody, validateParams, validateQuery } from '../../middleware/validate';
 import { ConflictError, NotFoundError } from '../../config/errors';
-import { newId, sendSuccess } from '../../utils/sanitize';
+import { newId, paginateArray, sendSuccess } from '../../utils/sanitize';
+
+const itineraryQuerySchema = paginationQuerySchema.extend({
+  tripId: idString.optional(),
+});
 
 export function createItinerariesRouter(store: DataStore): Router {
   const router = Router();
+
+  router.get('/', validateQuery(itineraryQuerySchema), async (_req, res, next) => {
+    try {
+      const auth = getAuth(res);
+      const q = res.locals.validatedQuery as {
+        limit: number;
+        cursor?: string;
+        sortOrder: 'asc' | 'desc';
+        tripId?: string;
+      };
+      const all = await store.list('itineraries', 200);
+      const canViewAll =
+        auth.role === 'support_agent' || auth.role === 'admin' || auth.role === 'super_admin';
+      const scoped = all
+        .filter((it) => (canViewAll ? true : it.ownerId === auth.uid))
+        .filter((it) => (!q.tripId || it.tripId === q.tripId))
+        .sort((a, b) =>
+          q.sortOrder === 'asc'
+            ? a.createdAt.localeCompare(b.createdAt)
+            : b.createdAt.localeCompare(a.createdAt)
+        );
+      const page = paginateArray(scoped, q.limit, q.cursor);
+      sendSuccess(res, 200, page.items, {
+        limit: q.limit,
+        nextCursor: page.nextCursor,
+        hasMore: page.hasMore,
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
 
   router.post(
     '/',
@@ -26,6 +63,12 @@ export function createItinerariesRouter(store: DataStore): Router {
         const trip = await store.get('trips', req.body.tripId as string);
         if (!trip) throw new NotFoundError('Parent trip not found.');
         assertOwnerOrRoles(res, trip.ownerId, ['admin', 'super_admin']);
+        if (TRIP_TERMINAL_STATUSES.has(trip.status)) {
+          throw new ConflictError(
+            'Itineraries cannot be created for completed or cancelled trips.',
+            'TERMINAL_STATE_LOCKED'
+          );
+        }
 
         const now = new Date().toISOString();
         const itinerary = {
@@ -85,10 +128,16 @@ export function createItinerariesRouter(store: DataStore): Router {
 
         const updated = {
           ...existing,
-          ...req.body,
+          ...(req.body.title !== undefined ? { title: req.body.title as string } : {}),
+          ...(req.body.summary !== undefined ? { summary: req.body.summary as string } : {}),
+          ...(req.body.days !== undefined
+            ? {
+                days: req.body.days,
+                dayCount: (req.body.days as unknown[]).length,
+              }
+            : {}),
           ownerId: existing.ownerId,
           tripId: existing.tripId,
-          dayCount: req.body.days ? (req.body.days as unknown[]).length : existing.dayCount,
           updatedAt: new Date().toISOString(),
         };
         await store.set('itineraries', existing.id, updated);

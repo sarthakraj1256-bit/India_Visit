@@ -14,7 +14,7 @@ export interface AuditInput {
   metadata?: Record<string, string | number | boolean | null>;
 }
 
-const FORBIDDEN_META_KEYS = /password|token|secret|apikey|email|phone|passport/i;
+const FORBIDDEN_META_KEYS = /password|token|secret|apikey|email|phone|passport|dietary|accessibility|emergency|nationality|deactivationreason/i;
 
 export class AuditService {
   private readonly store: DataStore;

@@ -6,7 +6,7 @@ import {
 } from '../../../shared/schemas';
 import type { DataStore } from '../../repositories/store';
 import { getAuth } from '../../middleware/auth';
-import { assertOwnerOrRoles, requirePermission } from '../../middleware/rbac';
+import { assertOwnerOrRoles, requirePermission, requireVerifiedEmail } from '../../middleware/rbac';
 import { validateBody, validateParams, validateQuery } from '../../middleware/validate';
 import { NotFoundError } from '../../config/errors';
 import { paginateArray, sendSuccess } from '../../utils/sanitize';
@@ -27,7 +27,7 @@ export function createUsersRouter(store: DataStore): Router {
     }
   });
 
-  router.patch('/me', validateBody(updateSelfUserSchema), async (req, res, next) => {
+  router.patch('/me', requireVerifiedEmail(), validateBody(updateSelfUserSchema), async (req, res, next) => {
     try {
       const auth = getAuth(res);
       const existing = await store.get('users', auth.uid);

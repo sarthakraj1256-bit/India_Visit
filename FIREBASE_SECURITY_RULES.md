@@ -31,18 +31,26 @@ Global safety net: `match /{document=**} { allow read, write: if false; }` (defa
 | `/auditLogs/{logId}` | `admin`/`super_admin` | `admin`/`super_admin` | Denied (server-only) | Denied | Denied | Strictly immutable append-only |
 | `/idempotencyKeys/{keyHash}` | Denied | Denied | Denied | Denied | Denied | Strictly server-only |
 
-## 2. Firebase Storage Rules Matrix (`firebase/storage.rules`)
+## 2. Firebase Storage Rules Matrix (`storage.rules` ↔ `firebase/storage.rules`)
 
 Default deny: `match /{allPaths=**} { allow read, write: if false; }`.
 
-| Path | Read | Write | Limits & Content Restrictions |
+Active-account helper: `isActiveAccount()` rejects tokens with `accountStatus in ['deactivated', 'suspended']` or `disabled == true`.
+
+| Path | Read | Write / Delete | Limits & Coupled Content Restrictions |
 | --- | --- | --- | --- |
-| `/users/{uid}/avatar/{fileName}` | Authenticated | Verified owner (`request.auth.uid == uid`) | Max **2 MB**; `image/jpeg`, `image/png`, `image/webp`; safe alphanumeric filename regex |
-| `/users/{uid}/documents/{fileName}` | Owner only | Verified owner | Max **10 MB**; `image/jpeg`, `image/png`, `image/webp`, `application/pdf`; blocks `.svg`, `.html`, traversal |
-| `/public/destinations/{destinationId}/{fileName}` | Public read | Denied (server/admin only) | Editorial media managed server-side |
+| `/users/{uid}/avatar/{fileName}` | Active owner only (`request.auth.uid == uid`) | Active verified owner only | Max **2 MiB**; coupled `.jpg`/`.jpeg`→`image/jpeg`, `.png`→`image/png`, `.webp`→`image/webp` |
+| `/users/{uid}/documents/{fileName}` | Active owner only (`request.auth.uid == uid`) | Active verified owner only | Max **10 MiB**; coupled `.pdf`→`application/pdf`, `.jpg`/`.jpeg`→`image/jpeg`, `.png`→`image/png`, `.webp`→`image/webp` |
+| `/organisations/{orgId}/verification/{fileName}` | Denied | Denied | Strictly server/signed-URL managed (KYB files never exposed to client SDK) |
+| `/public/destinations/{destinationId}/{fileName}` | Public read-only | Denied (server/admin only) | Editorial media managed server-side |
 
 ## 3. Verification & Next Steps Before Deployment
 
-1. Static & schema parity checks pass (`tests/security/rules.static.test.ts`: 13/13, `tests/security/rules.remediation.test.ts`: 6/6, mirror `diff` identical).
-2. **Run live emulator tests with JDK 11+:** `npm run test:emulator` executes all 10 suites in `tests/emulator/firestore.rules.emulator.test.ts` using `@firebase/rules-unit-testing`. Live emulator tests could **not** execute in this container because Java is missing.
-3. Review `FIRESTORE_SECURITY_REMEDIATION_REPORT.md` for remaining limitations (subcollection migration for ticket messages, calendar-exact date validation, future trusted backend for server-managed collections) before deploying.
+1. Static, unit, and backend security checks verify mirror parity, coupled extension↔MIME validation, and trusted deactivation fail-closed behavior (`POST /api/v1/auth/deactivate`).
+2. **Run live emulator tests with JDK 11+ (17/21):**
+   - Firestore: `npm run test:emulator` (`tests/emulator/firestore.rules.emulator.test.ts`)
+   - Storage: `npm run test:emulator:storage` (`tests/emulator/storage.rules.emulator.test.ts`)
+3. **Storage Rules limitations to keep in mind:**
+   - Custom claims (`accountStatus`, `disabled`) do not instantly revoke already-issued ID tokens on Storage Rules (up to 1-hour expiry unless Auth is disabled AND refresh tokens revoked AND sensitive private docs are served via short-lived signed URLs rather than long-lived `getDownloadURL()` bearer tokens).
+   - Rules validate metadata only (not magic bytes / malware scanning).
+   - Review `FIRESTORE_SECURITY_REMEDIATION_REPORT.md` before deploying.

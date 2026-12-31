@@ -24,14 +24,35 @@ export function createAdminRouter(store: DataStore, audit: AuditService): Router
     '/uploads/validate',
     requirePermission('uploads:validate'),
     validateBody(fileUploadMetadataSchema),
-    async (req, res) => {
-      const auth = getAuth(res);
-      sendSuccess(res, 200, {
-        accepted: true,
-        sanitizedPath: `${req.body.purpose === 'avatar' ? `users/${auth.uid}/avatar` : `uploads/${auth.uid}`}/${req.body.fileName}`,
-        mimeType: req.body.mimeType,
-        sizeBytes: req.body.sizeBytes,
-      });
+    async (req, res, next) => {
+      try {
+        const auth = getAuth(res);
+        const purpose = req.body.purpose as 'avatar' | 'media' | 'document';
+        const fileName = req.body.fileName as string;
+        let sanitizedPath: string;
+        if (purpose === 'avatar') {
+          sanitizedPath = `users/${auth.uid}/avatar/${fileName}`;
+        } else if (purpose === 'document') {
+          sanitizedPath = `users/${auth.uid}/documents/${fileName}`;
+        } else {
+          if (
+            auth.role !== 'content_editor' &&
+            auth.role !== 'admin' &&
+            auth.role !== 'super_admin'
+          ) {
+            throw new ForbiddenError('Only editorial or admin staff may upload public destination media.');
+          }
+          sanitizedPath = `public/destinations/${fileName}`;
+        }
+        sendSuccess(res, 200, {
+          accepted: true,
+          sanitizedPath,
+          mimeType: req.body.mimeType,
+          sizeBytes: req.body.sizeBytes,
+        });
+      } catch (err) {
+        next(err);
+      }
     }
   );
 

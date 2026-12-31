@@ -8,9 +8,10 @@ type AuthTab = 'signin' | 'register' | 'reset';
 interface AuthModalProps {
   open: boolean;
   onClose: () => void;
+  onOpenPortal?: () => void;
 }
 
-export function AuthModal({ open, onClose }: AuthModalProps) {
+export function AuthModal({ open, onClose, onOpenPortal }: AuthModalProps) {
   const {
     user,
     accountStatus,
@@ -178,6 +179,19 @@ export function AuthModal({ open, onClose }: AuthModalProps) {
                       Refresh
                     </button>
                   </div>
+                )}
+
+                {onOpenPortal && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenPortal();
+                    }}
+                    className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-burgundy/30 text-burgundy text-sm font-medium hover:bg-cream-warm cursor-pointer"
+                  >
+                    Open Traveller Portal
+                  </button>
                 )}
 
                 <button

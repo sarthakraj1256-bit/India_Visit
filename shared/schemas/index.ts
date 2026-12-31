@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   ALLOWED_UPLOAD_MIME_TYPES,
   BLOCKED_EXTENSION_REGEX,
+  EXTENSION_TO_MIME,
   ID_PATTERN,
   ISO_DATE_PATTERN,
   PAGINATION_DEFAULTS,
@@ -57,9 +58,27 @@ export const httpsUrlSchema = z
     }
   }, 'Only https:// URLs are allowed.');
 
+function isRealCalendarDate(value: string): boolean {
+  const parts = value.split('-');
+  if (parts.length !== 3) return false;
+  const year = Number(parts[0]);
+  const month = Number(parts[1]);
+  const day = Number(parts[2]);
+  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) {
+    return false;
+  }
+  const dt = new Date(Date.UTC(year, month - 1, day));
+  return (
+    dt.getUTCFullYear() === year &&
+    dt.getUTCMonth() === month - 1 &&
+    dt.getUTCDate() === day
+  );
+}
+
 export const isoDateSchema = z
   .string()
-  .regex(ISO_DATE_PATTERN, 'Date must follow YYYY-MM-DD format.');
+  .regex(ISO_DATE_PATTERN, 'Date must follow YYYY-MM-DD format.')
+  .refine(isRealCalendarDate, 'Date must be a valid calendar date.');
 
 export const paginationQuerySchema = z.object({
   limit: z.coerce
@@ -94,9 +113,40 @@ export const updateSelfUserSchema = z
   .strict();
 
 // ---- Traveller Profile (PII) ----
+export const travelPreferencesSchema = z
+  .object({
+    pace: z.enum(['relaxed', 'balanced', 'active']).optional(),
+    budgetTier: z.enum(['boutique', 'luxury', 'ultra_luxury']).optional(),
+    interests: z.array(safeText(2, 40)).max(12).optional(),
+    preferredMonths: z
+      .array(
+        z.enum([
+          'Jan',
+          'Feb',
+          'Mar',
+          'Apr',
+          'May',
+          'Jun',
+          'Jul',
+          'Aug',
+          'Sep',
+          'Oct',
+          'Nov',
+          'Dec',
+        ])
+      )
+      .max(12)
+      .optional(),
+  })
+  .strict();
+
 export const upsertTravellerProfileSchema = z
   .object({
     nationalityCode: z.string().regex(/^[A-Z]{2}$/, 'Use ISO-3166 alpha-2 code.'),
+    passportCountryCode: z
+      .string()
+      .regex(/^[A-Z]{2}$/, 'Use ISO-3166 alpha-2 code.')
+      .optional(),
     phone: z
       .string()
       .regex(/^\+[1-9]\d{6,14}$/, 'Phone must be in E.164 format.')
@@ -111,7 +161,28 @@ export const upsertTravellerProfileSchema = z
       .optional(),
     dietaryNotes: safeText(0, 300).optional(),
     accessibilityNotes: safeText(0, 300).optional(),
+    travelPreferences: travelPreferencesSchema.optional(),
+    plannedTravelStart: isoDateSchema.optional(),
+    plannedTravelEnd: isoDateSchema.optional(),
+    defaultTravellerCount: z.number().int().min(1).max(20).optional(),
+    savedDestinationIds: z.array(idString).max(50).optional(),
+    savedExperienceIds: z.array(idString).max(50).optional(),
     consentAccepted: z.literal(true),
+  })
+  .strict()
+  .refine(
+    (d) => !d.plannedTravelStart || !d.plannedTravelEnd || d.plannedTravelEnd >= d.plannedTravelStart,
+    {
+      message: 'plannedTravelEnd must be on or after plannedTravelStart.',
+      path: ['plannedTravelEnd'],
+    }
+  );
+
+export const updateSavedItemSchema = z
+  .object({
+    kind: z.enum(['destination', 'experience']),
+    itemId: idString,
+    action: z.enum(['add', 'remove']),
   })
   .strict();
 
@@ -167,6 +238,37 @@ const itineraryDaySchema = z
   })
   .strict();
 
+function validateItineraryDaysUniqueness(
+  days: Array<{ dayNumber: number; items: Array<{ id: string }> }> | undefined,
+  ctx: z.RefinementCtx
+): void {
+  if (!days) return;
+  const seenDays = new Set<number>();
+  const seenItems = new Set<string>();
+  for (let i = 0; i < days.length; i += 1) {
+    const day = days[i];
+    if (seenDays.has(day.dayNumber)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['days', i, 'dayNumber'],
+        message: `Duplicate itinerary dayNumber ${day.dayNumber}.`,
+      });
+    }
+    seenDays.add(day.dayNumber);
+    for (let j = 0; j < day.items.length; j += 1) {
+      const item = day.items[j];
+      if (seenItems.has(item.id)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['days', i, 'items', j, 'id'],
+          message: `Duplicate itinerary item id ${item.id}.`,
+        });
+      }
+      seenItems.add(item.id);
+    }
+  }
+}
+
 export const createItinerarySchema = z
   .object({
     tripId: idString,
@@ -174,7 +276,8 @@ export const createItinerarySchema = z
     summary: safeText(0, 600).optional(),
     days: z.array(itineraryDaySchema).min(1).max(30),
   })
-  .strict();
+  .strict()
+  .superRefine((data, ctx) => validateItineraryDaysUniqueness(data.days, ctx));
 
 export const updateItinerarySchema = z
   .object({
@@ -182,7 +285,8 @@ export const updateItinerarySchema = z
     summary: safeText(0, 600).optional(),
     days: z.array(itineraryDaySchema).min(1).max(30).optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((data, ctx) => validateItineraryDaysUniqueness(data.days, ctx));
 
 // ---- Destinations ----
 export const destinationQuerySchema = paginationQuerySchema.extend({
@@ -366,6 +470,16 @@ export const fileUploadMetadataSchema = z
         message: `MIME type ${data.mimeType} is not permitted for ${data.purpose} uploads.`,
       });
     }
+    const extMatch = /\.([a-z0-9]+)$/i.exec(data.fileName);
+    const ext = extMatch?.[1]?.toLowerCase() ?? '';
+    const expectedMime = EXTENSION_TO_MIME[ext];
+    if (!expectedMime || expectedMime !== data.mimeType) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['fileName'],
+        message: `File extension .${ext || '(none)'} does not match declared MIME type ${data.mimeType}.`,
+      });
+    }
     const maxBytes =
       data.purpose === 'avatar'
         ? REQUEST_LIMITS.MAX_UPLOAD_BYTES_AVATAR
@@ -380,6 +494,12 @@ export const fileUploadMetadataSchema = z
       });
     }
   });
+
+export const deactivateAccountSchema = z
+  .object({
+    reason: safeText(1, 200).optional(),
+  })
+  .strict();
 
 // ---- Admin Operations ----
 export const assignUserRoleSchema = z

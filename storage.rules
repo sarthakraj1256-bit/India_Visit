@@ -12,48 +12,55 @@ service firebase.storage {
       return request.auth != null;
     }
 
-    function isVerified() {
-      return isSignedIn() && request.auth.token.email_verified == true;
+    // Active-account check via Auth custom claims (set by trusted backend on
+    // deactivation/suspension alongside Auth disablement & token revocation).
+    // Tokens without these claims are treated as active for backwards compatibility;
+    // instant revocation also requires disabling the Auth user + short-lived signed URLs.
+    function isActiveAccount() {
+      return !('disabled' in request.auth.token && request.auth.token.disabled == true)
+        && !('accountStatus' in request.auth.token && request.auth.token.accountStatus in ['deactivated', 'suspended']);
     }
 
-    function isSafeImageName(fileName) {
-      return fileName.matches('^[a-zA-Z0-9_\\-]{1,80}\\.(jpg|jpeg|png|webp)$');
+    function isActiveSignedIn() {
+      return isSignedIn() && isActiveAccount();
     }
 
-    function isSafeDocumentName(fileName) {
-      return fileName.matches('^[a-zA-Z0-9_\\-]{1,80}\\.(jpg|jpeg|png|webp|pdf)$');
+    function isActiveVerified() {
+      return isActiveSignedIn() && request.auth.token.email_verified == true;
     }
 
-    function isAllowedImage() {
-      return request.resource.contentType in ['image/jpeg', 'image/png', 'image/webp'];
+    // Strict extension <-> contentType coupling (no independent checks).
+    function isAllowedAvatarFile(fileName) {
+      return (fileName.matches('^[a-zA-Z0-9_\\-]{1,80}\\.(jpg|jpeg)$') && request.resource.contentType == 'image/jpeg')
+        || (fileName.matches('^[a-zA-Z0-9_\\-]{1,80}\\.png$') && request.resource.contentType == 'image/png')
+        || (fileName.matches('^[a-zA-Z0-9_\\-]{1,80}\\.webp$') && request.resource.contentType == 'image/webp');
     }
 
-    function isAllowedDocument() {
-      return request.resource.contentType in ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+    function isAllowedDocumentFile(fileName) {
+      return isAllowedAvatarFile(fileName)
+        || (fileName.matches('^[a-zA-Z0-9_\\-]{1,80}\\.pdf$') && request.resource.contentType == 'application/pdf');
     }
 
-    // Private user avatar (owner only, image extensions only, max 2 MB, blocks SVG/HTML/PDF)
+    // Private user avatar (owner only, active account, coupled extension/MIME, max 2 MiB)
     match /users/{uid}/avatar/{fileName} {
-      allow read: if isSignedIn() && request.auth.uid == uid;
-      allow create, update: if isVerified()
+      allow read: if isActiveSignedIn() && request.auth.uid == uid;
+      allow create, update: if isActiveVerified()
         && request.auth.uid == uid
-        && isSafeImageName(fileName)
-        && isAllowedImage()
+        && isAllowedAvatarFile(fileName)
         && request.resource.size > 0
         && request.resource.size <= 2 * 1024 * 1024;
-      allow delete: if isVerified() && request.auth.uid == uid;
+      allow delete: if isActiveVerified() && request.auth.uid == uid;
     }
 
-    // Private traveller trip documents (owner only, max 10 MB, blocks SVG/HTML/executables)
+    // Private traveller trip documents (owner only, active account, coupled extension/MIME, max 10 MiB)
     match /users/{uid}/documents/{fileName} {
-      allow read: if isSignedIn() && request.auth.uid == uid;
-      allow create, update: if isVerified()
+      allow read: if isActiveSignedIn() && request.auth.uid == uid;
+      allow create, update: if isActiveVerified()
         && request.auth.uid == uid
-        && isSafeDocumentName(fileName)
-        && isAllowedDocument()
+        && isAllowedDocumentFile(fileName)
         && request.resource.size > 0
         && request.resource.size <= 10 * 1024 * 1024;
-      allow delete: if isVerified() && request.auth.uid == uid;
+      allow delete: if isActiveVerified() && request.auth.uid == uid;
     }
 
     // Private partner KYB verification files — strictly server/signed-URL managed

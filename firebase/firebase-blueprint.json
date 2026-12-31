@@ -38,6 +38,7 @@
       "properties": {
         "uid": { "type": "string", "maxLength": 128 },
         "nationalityCode": { "type": "string", "pattern": "^[A-Z]{2}$" },
+        "passportCountryCode": { "type": "string", "pattern": "^[A-Z]{2}$" },
         "phone": { "type": "string", "pattern": "^\\+[1-9]\\d{6,14}$" },
         "emergencyContact": {
           "type": "object",
@@ -50,6 +51,20 @@
         },
         "dietaryNotes": { "type": "string", "maxLength": 300 },
         "accessibilityNotes": { "type": "string", "maxLength": 300 },
+        "travelPreferences": {
+          "type": "object",
+          "properties": {
+            "pace": { "type": "string", "enum": ["relaxed", "balanced", "active"] },
+            "budgetTier": { "type": "string", "enum": ["boutique", "luxury", "ultra_luxury"] },
+            "interests": { "type": "array" },
+            "preferredMonths": { "type": "array" }
+          }
+        },
+        "plannedTravelStart": { "type": "string", "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$" },
+        "plannedTravelEnd": { "type": "string", "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$" },
+        "defaultTravellerCount": { "type": "integer", "minimum": 1, "maximum": 20 },
+        "savedDestinationIds": { "type": "array" },
+        "savedExperienceIds": { "type": "array" },
         "consentAcceptedAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },

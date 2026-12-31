@@ -3,7 +3,11 @@ import request from 'supertest';
 import { createApiApp } from '../../server/app';
 import { loadEnv, type AppEnv } from '../../server/config/env';
 import { createLogger } from '../../server/config/logger';
-import type { TokenVerifier, VerifiedTokenResult } from '../../server/config/firebase';
+import type {
+  AccountLifecycleAdapter,
+  TokenVerifier,
+  VerifiedTokenResult,
+} from '../../server/config/firebase';
 import type { ConciergeAiAdapter } from '../../server/config/gemini';
 import {
   InMemoryTestDataStore,
@@ -204,6 +208,7 @@ async function createTestApp(options?: {
     windowMs?: number;
   };
   useUnconfiguredStore?: boolean;
+  accountLifecycle?: AccountLifecycleAdapter;
 }) {
   const store = await seedStore();
   const app = createApiApp({
@@ -211,6 +216,7 @@ async function createTestApp(options?: {
     logger: createLogger('error', true),
     store: options?.useUnconfiguredStore ? new UnconfiguredDataStore() : store,
     tokenVerifier: makeVerifier(TOKENS),
+    accountLifecycle: options?.accountLifecycle,
     aiAdapter: makeMockAi(),
     rateLimitOverrides: options?.rateLimitOverrides,
   });
@@ -937,6 +943,214 @@ describe('India Visit Backend Security & API Integration Suite', () => {
       } finally {
         spy.mockRestore();
       }
+    });
+  });
+
+  describe('Phase 2 Storage & Account Deactivation Controls', () => {
+    it('fails closed with 503 on POST /api/v1/auth/deactivate when trusted Admin Auth is unconfigured', async () => {
+      const { app, store } = await createTestApp();
+      const res = await request(app)
+        .post('/api/v1/auth/deactivate')
+        .set('Authorization', 'Bearer tok-traveller-a-123')
+        .send({ reason: 'Trip finished' });
+
+      expect(res.status).toBe(503);
+      expect(res.body.error.code).toBe('SERVICE_UNAVAILABLE');
+      // Must NOT half-deactivate the Firestore user record when Auth disablement is unavailable
+      const user = await store.get('users', 'trav_a');
+      expect(user?.status).toBe('active');
+    });
+
+    it('disables Auth, sets claims, revokes tokens, updates user status, and blocks subsequent API calls', async () => {
+      const disableAndRevokeUser = vi.fn().mockResolvedValue({
+        authDisabled: true,
+        tokensRevoked: true,
+        customClaimsUpdated: true,
+      });
+      const { app, store } = await createTestApp({
+        accountLifecycle: { kind: 'firebase_admin', disableAndRevokeUser },
+      });
+
+      // Unverified email cannot deactivate
+      const unvRes = await request(app)
+        .post('/api/v1/auth/deactivate')
+        .set('Authorization', 'Bearer tok-unverified-123')
+        .send({});
+      expect(unvRes.status).toBe(403);
+      expect(disableAndRevokeUser).not.toHaveBeenCalled();
+
+      // Verified active user deactivates cleanly
+      const okRes = await request(app)
+        .post('/api/v1/auth/deactivate')
+        .set('Authorization', 'Bearer tok-traveller-a-123')
+        .send({ reason: 'No longer travelling' });
+      expect(okRes.status).toBe(200);
+      expect(okRes.body.data.status).toBe('deactivated');
+      expect(okRes.body.data.authDisabled).toBe(true);
+      expect(okRes.body.data.tokensRevoked).toBe(true);
+      expect(okRes.body.data.customClaimsUpdated).toBe(true);
+      expect(disableAndRevokeUser).toHaveBeenCalledWith('trav_a');
+
+      const updatedUser = await store.get('users', 'trav_a');
+      expect(updatedUser?.status).toBe('deactivated');
+
+      // Subsequent API calls with the deactivated user's token are denied with 403 ACCOUNT_DEACTIVATED
+      const blockedRes = await request(app)
+        .get('/api/v1/auth/session')
+        .set('Authorization', 'Bearer tok-traveller-a-123');
+      expect(blockedRes.status).toBe(403);
+      expect(blockedRes.body.error.code).toBe('ACCOUNT_DEACTIVATED');
+    });
+
+    it('rejects tokens carrying deactivated or disabled custom claims even when store is unconfigured', async () => {
+      const app = createApiApp({
+        env: makeTestEnv(),
+        logger: createLogger('error', true),
+        store: new UnconfiguredDataStore(),
+        tokenVerifier: makeVerifier({
+          'tok-deact-claim-123': {
+            uid: 'trav_d',
+            email: 'd@example.com',
+            emailVerified: true,
+            mfaVerified: false,
+            accountStatus: 'deactivated',
+          },
+          'tok-disabled-claim-123': {
+            uid: 'trav_e',
+            email: 'e@example.com',
+            emailVerified: true,
+            mfaVerified: false,
+            disabled: true,
+          },
+        }),
+        aiAdapter: makeMockAi(),
+      });
+
+      const r1 = await request(app)
+        .get('/api/v1/auth/session')
+        .set('Authorization', 'Bearer tok-deact-claim-123');
+      expect(r1.status).toBe(403);
+      expect(r1.body.error.code).toBe('ACCOUNT_DEACTIVATED');
+
+      const r2 = await request(app)
+        .get('/api/v1/auth/session')
+        .set('Authorization', 'Bearer tok-disabled-claim-123');
+      expect(r2.status).toBe(403);
+      expect(r2.body.error.code).toBe('ACCOUNT_DEACTIVATED');
+    });
+
+    it('rejects extension and MIME-type mismatches in POST /api/v1/admin/uploads/validate', async () => {
+      const { app } = await createTestApp();
+      const res = await request(app)
+        .post('/api/v1/admin/uploads/validate')
+        .set('Authorization', 'Bearer tok-traveller-a-123')
+        .send({
+          purpose: 'document',
+          fileName: 'fake.pdf',
+          mimeType: 'image/jpeg',
+          sizeBytes: 1024,
+        });
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    });
+  });
+
+  describe('7. Traveller Portal Profile, Saved Items & Itinerary Isolation', () => {
+    it('validates passportCountryCode, travel dates, and preferences, and audits updates without PII', async () => {
+      const { app, store } = await createTestApp();
+      const h = { Authorization: 'Bearer tok-traveller-a-123' };
+
+      const badDate = await request(app)
+        .put('/api/v1/traveller-profiles/me')
+        .set(h)
+        .send({
+          nationalityCode: 'US',
+          passportCountryCode: 'GB',
+          plannedTravelStart: '2026-11-10',
+          plannedTravelEnd: '2026-11-05',
+          defaultTravellerCount: 2,
+          consentAccepted: true,
+        });
+      expect(badDate.status).toBe(400);
+
+      const badPassport = await request(app)
+        .put('/api/v1/traveller-profiles/me')
+        .set(h)
+        .send({
+          nationalityCode: 'US',
+          passportCountryCode: 'A1234567',
+          consentAccepted: true,
+        });
+      expect(badPassport.status).toBe(400);
+
+      const saved = await request(app)
+        .put('/api/v1/traveller-profiles/me')
+        .set(h)
+        .send({
+          nationalityCode: 'US',
+          passportCountryCode: 'GB',
+          plannedTravelStart: '2026-11-05',
+          plannedTravelEnd: '2026-11-18',
+          defaultTravellerCount: 3,
+          travelPreferences: {
+            pace: 'relaxed',
+            budgetTier: 'luxury',
+            interests: ['Royal Heritage', 'Living Crafts'],
+            preferredMonths: ['Nov', 'Dec'],
+          },
+          consentAccepted: true,
+        });
+      expect(saved.status).toBe(201);
+      expect(saved.body.data.passportCountryCode).toBe('GB');
+      expect(saved.body.data.defaultTravellerCount).toBe(3);
+
+      const savedDest = await request(app)
+        .patch('/api/v1/traveller-profiles/me/saved')
+        .set(h)
+        .send({ kind: 'destination', itemId: 'jaipur-rajasthan', action: 'add' });
+      expect(savedDest.status).toBe(200);
+      expect(savedDest.body.data.savedDestinationIds).toContain('jaipur-rajasthan');
+
+      const removedDest = await request(app)
+        .patch('/api/v1/traveller-profiles/me/saved')
+        .set(h)
+        .send({ kind: 'destination', itemId: 'jaipur-rajasthan', action: 'remove' });
+      expect(removedDest.status).toBe(200);
+      expect(removedDest.body.data.savedDestinationIds).not.toContain('jaipur-rajasthan');
+
+      const logs = await store.list('auditLogs', 50);
+      expect(logs.some((l) => l.action === 'traveller_profile.saved_updated')).toBe(true);
+    });
+
+    it('isolates GET /api/v1/itineraries strictly to the authenticated owner', async () => {
+      const { app } = await createTestApp();
+      const created = await request(app)
+        .post('/api/v1/itineraries')
+        .set('Authorization', 'Bearer tok-traveller-a-123')
+        .send({
+          tripId: 'trp_a1',
+          title: 'Private Jaipur Plan',
+          days: [
+            {
+              dayNumber: 1,
+              title: 'Arrival',
+              items: [{ id: 'it_1', title: 'Check in', type: 'stay' }],
+            },
+          ],
+        });
+      expect(created.status).toBe(201);
+
+      const ownerList = await request(app)
+        .get('/api/v1/itineraries?tripId=trp_a1')
+        .set('Authorization', 'Bearer tok-traveller-a-123');
+      expect(ownerList.status).toBe(200);
+      expect(ownerList.body.data).toHaveLength(1);
+
+      const otherUserList = await request(app)
+        .get('/api/v1/itineraries')
+        .set('Authorization', 'Bearer tok-traveller-b-123');
+      expect(otherUserList.status).toBe(200);
+      expect(otherUserList.body.data).toHaveLength(0);
     });
   });
 });

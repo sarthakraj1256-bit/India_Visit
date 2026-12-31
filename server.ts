@@ -4,7 +4,11 @@ import path from 'node:path';
 import express from 'express';
 import { loadEnv } from './server/config/env';
 import { createLogger } from './server/config/logger';
-import { createAdminFirestore, createFirebaseTokenVerifier } from './server/config/firebase';
+import {
+  createAdminFirestore,
+  createFirebaseAccountLifecycle,
+  createFirebaseTokenVerifier,
+} from './server/config/firebase';
 import { createGeminiConciergeAdapter } from './server/config/gemini';
 import { FirestoreDataStore, UnconfiguredDataStore } from './server/repositories/store';
 import { createApiApp } from './server/app';
@@ -49,6 +53,7 @@ async function bootstrap() {
       ? createAdminFirestore(env)
       : null;
   const store = firestore ? new FirestoreDataStore(firestore) : new UnconfiguredDataStore();
+  const accountLifecycle = createFirebaseAccountLifecycle(env);
   const aiAdapter = createGeminiConciergeAdapter(env);
 
   const app = createApiApp({
@@ -56,6 +61,7 @@ async function bootstrap() {
     logger,
     store,
     tokenVerifier,
+    accountLifecycle,
     aiAdapter,
   });
 

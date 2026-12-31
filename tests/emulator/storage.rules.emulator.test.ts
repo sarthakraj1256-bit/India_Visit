@@ -456,53 +456,118 @@ suite('Firebase Storage Security Rules — Live Local Emulator Suite (@firebase/
   });
 
   // -------------------------------------------------------------------------
-  // BLOCKED REGRESSION TESTS — intentionally skipped (NOT passed) until
-  // Phase 2 security fixes are implemented in storage.rules & Auth backend.
+  // Phase 2 Security Tests (enabled — run via: npm run test:emulator:storage)
   // -------------------------------------------------------------------------
 
-  // BLOCKED: Audit Finding #4 (MEDIUM)
-  // storage.rules currently checks filename regex and contentType independently,
-  // allowing mismatches such as fake.pdf declared as image/jpeg or photo.jpg
-  // declared as application/pdf. Enable these assertions once extension<->MIME
-  // coupling is enforced in storage.rules.
-  it.skip('[PHASE 2 REQUIRED] rejects extension and MIME-type mismatches in storage.rules', async () => {
+  it('enforces strict extension and MIME-type coupling (positive and negative cases)', async () => {
     const userA = authed('userA', { emailVerified: true });
 
-    await assertFails(
-      uploadBytes(ref(userA, 'users/userA/documents/fake.pdf'), smallBytes(), {
-        contentType: 'image/jpeg',
-      })
-    );
-    await assertFails(
-      uploadBytes(ref(userA, 'users/userA/documents/photo.jpg'), smallBytes(), {
-        contentType: 'application/pdf',
-      })
-    );
-    await assertFails(
-      uploadBytes(ref(userA, 'users/userA/avatar/fake.jpg'), smallBytes(), {
-        contentType: 'image/png',
-      })
-    );
+    // Positive: matching avatar pairs
+    for (const [name, mime] of [
+      ['ok_a.jpg', 'image/jpeg'],
+      ['ok_b.jpeg', 'image/jpeg'],
+      ['ok_c.png', 'image/png'],
+      ['ok_d.webp', 'image/webp'],
+    ] as const) {
+      await assertSucceeds(
+        uploadBytes(ref(userA, `users/userA/avatar/${name}`), smallBytes(), {
+          contentType: mime,
+        })
+      );
+    }
+
+    // Positive: matching document pairs
+    for (const [name, mime] of [
+      ['ok_doc.pdf', 'application/pdf'],
+      ['ok_doc.jpg', 'image/jpeg'],
+      ['ok_doc.jpeg', 'image/jpeg'],
+      ['ok_doc.png', 'image/png'],
+      ['ok_doc.webp', 'image/webp'],
+    ] as const) {
+      await assertSucceeds(
+        uploadBytes(ref(userA, `users/userA/documents/${name}`), smallBytes(), {
+          contentType: mime,
+        })
+      );
+    }
+
+    // Negative: mismatched avatar pairs
+    for (const [name, mime] of [
+      ['mismatch.jpg', 'image/png'],
+      ['mismatch.jpeg', 'image/webp'],
+      ['mismatch.png', 'image/jpeg'],
+      ['mismatch.webp', 'image/png'],
+      ['mismatch.pdf', 'image/jpeg'],
+    ] as const) {
+      await assertFails(
+        uploadBytes(ref(userA, `users/userA/avatar/${name}`), smallBytes(), {
+          contentType: mime,
+        })
+      );
+    }
+
+    // Negative: mismatched document pairs
+    for (const [name, mime] of [
+      ['fake.pdf', 'image/jpeg'],
+      ['fake.pdf', 'image/png'],
+      ['fake.pdf', 'image/webp'],
+      ['photo.jpg', 'application/pdf'],
+      ['photo.jpeg', 'image/png'],
+      ['photo.png', 'application/pdf'],
+      ['photo.webp', 'image/jpeg'],
+    ] as const) {
+      await assertFails(
+        uploadBytes(ref(userA, `users/userA/documents/${name}`), smallBytes(), {
+          contentType: mime,
+        })
+      );
+    }
   });
 
-  // BLOCKED: Audit Finding #1 (HIGH)
-  // storage.rules currently has no active-account check (no custom claim or
-  // cross-service Firestore lookup) and AuthContext.deactivateAccount() does not
-  // disable the Firebase Auth user or revoke refresh tokens. Enable once active
-  // status enforcement is implemented.
-  it.skip('[PHASE 2 REQUIRED] denies deactivated users from reading, uploading, or deleting Storage objects', async () => {
-    const deactivatedA = authed('userA', {
-      emailVerified: true,
-      claims: { accountStatus: 'deactivated' },
-    });
+  it('denies deactivated, suspended, and disabled accounts from reading, uploading, overwriting, or deleting private files', async () => {
+    const blockedContexts = [
+      authed('userA', { emailVerified: true, claims: { accountStatus: 'deactivated' } }),
+      authed('userA', { emailVerified: true, claims: { accountStatus: 'suspended' } }),
+      authed('userA', { emailVerified: true, claims: { disabled: true } }),
+    ];
 
-    await assertFails(getBytes(ref(deactivatedA, 'users/userA/avatar/existing.jpg')));
-    await assertFails(getBytes(ref(deactivatedA, 'users/userA/documents/itinerary.pdf')));
-    await assertFails(
-      uploadBytes(ref(deactivatedA, 'users/userA/documents/new.pdf'), smallBytes(), {
-        contentType: 'application/pdf',
-      })
-    );
-    await assertFails(deleteObject(ref(deactivatedA, 'users/userA/documents/itinerary.pdf')));
+    for (const ctx of blockedContexts) {
+      await assertFails(getBytes(ref(ctx, 'users/userA/avatar/existing.jpg')));
+      await assertFails(getMetadata(ref(ctx, 'users/userA/avatar/existing.jpg')));
+      await assertFails(
+        uploadBytes(ref(ctx, 'users/userA/avatar/new.jpg'), smallBytes(), {
+          contentType: 'image/jpeg',
+        })
+      );
+      await assertFails(
+        uploadBytes(ref(ctx, 'users/userA/avatar/existing.jpg'), smallBytes('overwrite'), {
+          contentType: 'image/jpeg',
+        })
+      );
+      await assertFails(deleteObject(ref(ctx, 'users/userA/avatar/existing.jpg')));
+
+      await assertFails(getBytes(ref(ctx, 'users/userA/documents/itinerary.pdf')));
+      await assertFails(
+        uploadBytes(ref(ctx, 'users/userA/documents/new.pdf'), smallBytes(), {
+          contentType: 'application/pdf',
+        })
+      );
+      await assertFails(
+        uploadBytes(ref(ctx, 'users/userA/documents/itinerary.pdf'), smallBytes('overwrite'), {
+          contentType: 'application/pdf',
+        })
+      );
+      await assertFails(deleteObject(ref(ctx, 'users/userA/documents/itinerary.pdf')));
+    }
+
+    // Active accounts (both explicit claim and legacy token without claim) remain permitted
+    const explicitActive = authed('userA', {
+      emailVerified: true,
+      claims: { accountStatus: 'active', disabled: false },
+    });
+    const noClaimActive = authed('userA', { emailVerified: true });
+
+    await assertSucceeds(getBytes(ref(explicitActive, 'users/userA/documents/itinerary.pdf')));
+    await assertSucceeds(getBytes(ref(noClaimActive, 'users/userA/avatar/existing.jpg')));
   });
 });

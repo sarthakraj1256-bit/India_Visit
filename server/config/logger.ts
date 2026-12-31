@@ -15,9 +15,15 @@ const REDACTED_KEYS = new Set([
   'gemini_api_key',
   'google_maps_server_api_key',
   'email',
+  'contactemail',
   'phone',
   'passportnumber',
+  'passportcountrycode',
+  'nationalitycode',
   'emergencycontact',
+  'dietarynotes',
+  'accessibilitynotes',
+  'deactivationreason',
 ]);
 
 function redactValue(value: unknown, depth = 0): unknown {

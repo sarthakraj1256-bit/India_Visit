@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { LogOut, Menu, User, X } from 'lucide-react';
+import { Menu, User, X } from 'lucide-react';
 import { useAuth } from '@/src/context/AuthContext';
 import { AuthModal } from '@/src/components/auth/AuthModal';
 
 interface NavbarProps {
   onOpenInquiry: () => void;
+  onOpenPortal?: () => void;
 }
 
 const NAV_LINKS = [
@@ -16,7 +17,7 @@ const NAV_LINKS = [
   { label: 'FAQ', href: '#faq' },
 ];
 
-export function Navbar({ onOpenInquiry }: NavbarProps) {
+export function Navbar({ onOpenInquiry, onOpenPortal }: NavbarProps) {
   const { user, authReady, signingIn } = useAuth();
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -82,8 +83,8 @@ export function Navbar({ onOpenInquiry }: NavbarProps) {
               (user ? (
                 <button
                   type="button"
-                  onClick={() => setAuthModalOpen(true)}
-                  aria-label="Open account settings"
+                  onClick={() => (onOpenPortal ? onOpenPortal() : setAuthModalOpen(true))}
+                  aria-label="Open Traveller Portal"
                   className={`hidden md:inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     scrolled
                       ? 'text-ink-muted hover:text-burgundy hover:bg-cream-warm'
@@ -92,7 +93,7 @@ export function Navbar({ onOpenInquiry }: NavbarProps) {
                 >
                   <User className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span className="max-w-[110px] truncate">
-                    {user.displayName?.split(' ')[0] ?? 'Account'}
+                    {user.displayName?.split(' ')[0] ?? 'Portal'}
                   </span>
                 </button>
               ) : (
@@ -188,6 +189,19 @@ export function Navbar({ onOpenInquiry }: NavbarProps) {
                       {link.label}
                     </a>
                   ))}
+                  {onOpenPortal && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        onOpenPortal();
+                      }}
+                      className="min-h-[48px] w-full flex items-center justify-between text-base font-medium text-burgundy hover:text-terracotta border-b border-line/60 transition-colors text-left cursor-pointer"
+                    >
+                      <span>Traveller Portal</span>
+                      <User className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    </button>
+                  )}
                 </nav>
               </div>
 
@@ -202,7 +216,7 @@ export function Navbar({ onOpenInquiry }: NavbarProps) {
                       }}
                       className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-line text-ink text-sm font-medium hover:bg-cream-warm transition-colors cursor-pointer"
                     >
-                      <LogOut className="w-4 h-4" aria-hidden="true" />
+                      <User className="w-4 h-4" aria-hidden="true" />
                       Account ({user.displayName?.split(' ')[0] ?? 'Profile'})
                     </button>
                   ) : (
@@ -235,7 +249,11 @@ export function Navbar({ onOpenInquiry }: NavbarProps) {
         )}
       </AnimatePresence>
 
-      <AuthModal open={authModalOpen} onClose={() => setAuthModalOpen(false)} />
+      <AuthModal
+        open={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        onOpenPortal={onOpenPortal}
+      />
     </>
   );
 }

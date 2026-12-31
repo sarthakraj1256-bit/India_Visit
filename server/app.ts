@@ -7,7 +7,7 @@ import YAML from 'yaml';
 import { API_PREFIX, API_VERSION, REQUEST_LIMITS } from '../shared/constants';
 import type { AppEnv } from './config/env';
 import type { Logger } from './config/logger';
-import type { TokenVerifier } from './config/firebase';
+import type { AccountLifecycleAdapter, TokenVerifier } from './config/firebase';
 import type { ConciergeAiAdapter } from './config/gemini';
 import type { DataStore } from './repositories/store';
 import { createRequestIdMiddleware } from './middleware/requestId';
@@ -38,6 +38,7 @@ export interface AppDependencies {
   logger: Logger;
   store: DataStore;
   tokenVerifier: TokenVerifier;
+  accountLifecycle?: AccountLifecycleAdapter;
   aiAdapter: ConciergeAiAdapter;
   rateLimitOverrides?: {
     generalMax?: number;
@@ -158,7 +159,12 @@ export function createApiApp(deps: AppDependencies): Express {
   api.use('/experiences', appCheck, createExperiencesRouter(store, auditService, requireAuth));
 
   // Protected modules (App Check + Verified Firebase ID token mandatory)
-  api.use('/auth', appCheck, requireAuth, createAuthRouter(store, auditService));
+  api.use(
+    '/auth',
+    appCheck,
+    requireAuth,
+    createAuthRouter(store, auditService, deps.accountLifecycle)
+  );
   api.use('/users', appCheck, requireAuth, createUsersRouter(store));
   api.use(
     '/traveller-profiles',

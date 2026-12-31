@@ -5,7 +5,7 @@ import {
   idParamSchema,
   updateBookingStatusSchema,
 } from '../../../shared/schemas';
-import { BOOKING_TRANSITIONS } from '../../../shared/constants';
+import { BOOKING_TRANSITIONS, TRIP_TERMINAL_STATUSES } from '../../../shared/constants';
 import type { DataStore } from '../../repositories/store';
 import type { AuditService } from '../audit/service';
 import { getAuth } from '../../middleware/auth';
@@ -89,6 +89,12 @@ export function createBookingsRouter(
         if (!trip) throw new NotFoundError('Referenced trip not found.');
         if (trip.ownerId !== auth.uid && auth.role !== 'admin' && auth.role !== 'super_admin') {
           throw new ForbiddenError('You may only request bookings for your own trip.');
+        }
+        if (TRIP_TERMINAL_STATUSES.has(trip.status)) {
+          throw new ConflictError(
+            'Booking requests cannot be created for completed or cancelled trips.',
+            'TERMINAL_STATE_LOCKED'
+          );
         }
 
         const experience = await store.get('experiences', req.body.experienceId as string);

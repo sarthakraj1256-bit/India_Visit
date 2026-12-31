@@ -54,6 +54,18 @@ describe('Firebase Foundation — Blueprint, Storage Client & Dev Seed Safety', 
       validateUploadFile({ name: 'page.html', type: 'application/pdf', size: 100 }, 'document')
     ).toThrow(/blocked/i);
     expect(() =>
+      validateUploadFile({ name: 'fake.pdf', type: 'image/jpeg', size: 100 }, 'avatar')
+    ).toThrow(/does not match/i);
+    expect(() =>
+      validateUploadFile({ name: 'photo.jpg', type: 'application/pdf', size: 100 }, 'document')
+    ).toThrow(/does not match/i);
+    expect(() =>
+      validateUploadFile({ name: 'photo.png', type: 'image/jpeg', size: 100 }, 'avatar')
+    ).toThrow(/does not match/i);
+    expect(() =>
+      validateUploadFile({ name: 'noext', type: 'image/png', size: 100 }, 'avatar')
+    ).toThrow(/does not match/i);
+    expect(() =>
       validateUploadFile({ name: '../escape.png', type: 'image/png', size: 100 }, 'avatar')
     ).toThrow(/Invalid filename path/i);
     expect(() =>

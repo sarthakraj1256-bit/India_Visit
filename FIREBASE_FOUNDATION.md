@@ -23,7 +23,7 @@ Client configuration lives in `src/lib/firebase.ts` (reading the existing `fireb
 - **Email & password login** and **logout** with `browserLocalPersistence` session handling.
 - **Password reset** with enumeration-safe messaging (`sendPasswordResetEmail`).
 - **Google sign-in** (popup flow) that ensures a default `traveller` account document in `users/{uid}`.
-- **Account deactivation workflow:** Authenticated users can deactivate their own active account (`users/{uid}.status: 'active' -> 'deactivated'`, stamped with `serverTimestamp()` and optional reason `<= 200` chars), append an immutable `consentRecords` entry, and sign out. Users cannot self-suspend or self-reactivate.
+- **Account deactivation workflow:** `AuthContext.deactivateAccount()` calls trusted backend `POST /api/v1/auth/deactivate` with a fresh ID token. On a trusted backend (`ENABLE_ADMIN_FIRESTORE=true` with ADC), `createFirebaseAccountLifecycle()` sets custom claims (`accountStatus: 'deactivated'`, `disabled: true`), disables the Firebase Auth user, revokes refresh tokens, updates `users/{uid}.status = 'deactivated'`, and writes an immutable audit entry. In the preview runtime (no Admin Auth privileges), the endpoint fails closed with HTTP `503` instead of simulating deactivation client-side.
 
 ### Required Manual Step in Firebase Console
 Automated Firebase provisioning enables **Google Sign-In** only. To activate email/password registration, login, verification, and reset:
@@ -103,12 +103,16 @@ Global fallback: `match /{allPaths=**} { allow read, write: if false; }`.
 
 | Path | Read | Write / Delete | Controls |
 |---|---|---|---|
-| `/users/{uid}/avatar/{fileName}` | Owner only | Verified owner only | Regex `^[a-zA-Z0-9_-]{1,80}\.(jpg\|jpeg\|png\|webp)$`, image MIME allowlist, max **2 MB** (blocks PDF/SVG/HTML) |
-| `/users/{uid}/documents/{fileName}` | Owner only | Verified owner only | Regex `^[a-zA-Z0-9_-]{1,80}\.(jpg\|jpeg\|png\|webp\|pdf)$`, image/PDF MIME allowlist, max **10 MB** (blocks SVG/HTML/executables) |
+| `/users/{uid}/avatar/{fileName}` | Active owner only | Active verified owner only | Coupled `.jpg`/`.jpeg`→`image/jpeg`, `.png`→`image/png`, `.webp`→`image/webp`; max **2 MiB** |
+| `/users/{uid}/documents/{fileName}` | Active owner only | Active verified owner only | Coupled `.pdf`→`application/pdf`, `.jpg`/`.jpeg`→`image/jpeg`, `.png`→`image/png`, `.webp`→`image/webp`; max **10 MiB** |
 | `/organisations/{orgId}/verification/{fileName}` | Denied | Denied | Strictly server/signed-URL managed (KYB files never exposed to client SDK) |
 | `/public/destinations/{destinationId}/{fileName}` | Public read-only | Denied | Managed by trusted backend/editor upload pipeline |
 
-`src/lib/storageClient.ts` enforces matching client-side validation (`validateUploadFile`, `buildSafeObjectName`, `assertOwnedStoragePath`, email-verification requirement) before calling Firebase Storage.
+`isActiveAccount()` blocks tokens carrying `accountStatus in ['deactivated', 'suspended']` or `disabled == true`. `src/lib/storageClient.ts` and `shared/schemas/index.ts` share the canonical `EXTENSION_TO_MIME` mapping from `shared/constants/index.ts`.
+
+**Known Storage Rules limitations:**
+- Custom-claim checks cannot immediately revoke already-minted ID tokens (up to 1 hour) or long-lived `getDownloadURL()` bearer tokens; instant revocation for sensitive documents requires Auth disablement + `revokeRefreshTokens()` (implemented in `POST /api/v1/auth/deactivate`) plus short-lived signed URLs served by a trusted backend.
+- Rules and client checks inspect metadata only (not magic bytes / malware scanning / image re-encoding).
 
 ---
 
@@ -141,6 +145,7 @@ ALLOW_DEV_SEED=true FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 npx tsx scripts/seedD
 Automated suites:
 - `tests/security/rules.static.test.ts` — mirror parity (all 3 pairs), all 20 collections, default-deny, immutable ledgers, deactivation, itinerary parent lock, Storage hardening, and `.env.example` safety.
 - `tests/security/firebaseFoundation.test.ts` — 20-collection blueprint coverage, `storageClient.ts` upload guards, and `devSeed.ts` production gates & compact user shape.
-- `tests/emulator/firestore.rules.emulator.test.ts` — live `@firebase/rules-unit-testing` allowed and denied test cases covering every collection and workflow.
+- `tests/emulator/firestore.rules.emulator.test.ts` — live `@firebase/rules-unit-testing` Firestore suite (`npm run test:emulator`).
+- `tests/emulator/storage.rules.emulator.test.ts` — live `@firebase/rules-unit-testing` Storage suite (`npm run test:emulator:storage`), including Phase 2 coupled extension/MIME positive & negative tests and deactivated/suspended/disabled account tests.
 
-> **Live Emulator Limitation:** This container does not have Java (`JDK 11+`) installed, so `npm run test:emulator` cannot start the local Firestore/Storage emulators here and the emulator suite is skipped during `npx vitest run`. Run `npm run test:emulator` in a JDK 11+ environment before deploying rules to Firebase.
+> **Live Emulator Limitation:** This container does not have Java (`JDK 11+`) installed, so `npm run test:emulator` and `npm run test:emulator:storage` cannot execute live emulators here and both emulator suites are skipped during `npx vitest run`. Run both commands in a JDK 17/21 environment before deploying rules to Firebase.

@@ -87,15 +87,26 @@ export function createSupportRouter(store: DataStore, audit: AuditService): Rout
         if (!ticket) throw new NotFoundError('Support ticket not found.');
         assertOwnerOrRoles(res, ticket.ownerId, ['support_agent', 'admin', 'super_admin']);
 
-        if (TICKET_TERMINAL_STATUSES.has(ticket.status) && auth.role === 'traveller') {
+        if (ticket.status === 'closed') {
           throw new ConflictError('Closed tickets cannot receive new replies.', 'TERMINAL_STATE_LOCKED');
+        }
+        const isStaff =
+          auth.role === 'support_agent' || auth.role === 'admin' || auth.role === 'super_admin';
+        if (TICKET_TERMINAL_STATUSES.has(ticket.status) && !isStaff) {
+          throw new ConflictError('Resolved or closed tickets cannot receive new replies.', 'TERMINAL_STATE_LOCKED');
+        }
+        if (ticket.messages.length >= 50) {
+          throw new ConflictError(
+            'Maximum message limit reached for this support ticket.',
+            'TICKET_MESSAGE_LIMIT_REACHED'
+          );
         }
 
         const now = new Date().toISOString();
         const updated = {
           ...ticket,
           messages: [
-            ...ticket.messages.slice(-49),
+            ...ticket.messages,
             {
               id: newId('msg'),
               senderUid: auth.uid,
@@ -154,7 +165,11 @@ export function createSupportRouter(store: DataStore, audit: AuditService): Rout
 
         const updated = {
           ...ticket,
-          ...req.body,
+          ...(req.body.status !== undefined ? { status: req.body.status } : {}),
+          ...(req.body.priority !== undefined ? { priority: req.body.priority } : {}),
+          ...(req.body.assignedAgentUid !== undefined
+            ? { assignedAgentUid: req.body.assignedAgentUid }
+            : {}),
           ownerId: ticket.ownerId,
           createdAt: ticket.createdAt,
           updatedAt: new Date().toISOString(),

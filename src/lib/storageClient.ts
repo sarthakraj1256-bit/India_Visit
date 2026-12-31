@@ -5,6 +5,7 @@ import {
   uploadBytes,
 } from 'firebase/storage';
 import { auth, storage } from '@/src/lib/firebase';
+import { EXTENSION_TO_MIME } from '../../shared/constants';
 
 export const STORAGE_LIMITS = {
   AVATAR_MAX_BYTES: 2 * 1024 * 1024,
@@ -18,6 +19,8 @@ export const ALLOWED_DOCUMENT_MIMES = new Set([
   'image/webp',
   'application/pdf',
 ]);
+
+export { EXTENSION_TO_MIME };
 
 const MIME_TO_EXT: Record<string, string> = {
   'image/jpeg': 'jpg',
@@ -70,6 +73,15 @@ export function validateUploadFile(
       purpose === 'avatar'
         ? 'Avatars must be JPEG, PNG, or WebP images.'
         : 'Documents must be JPEG, PNG, WebP, or PDF files.'
+    );
+  }
+
+  const extMatch = /\.([a-z0-9]+)$/i.exec(lower);
+  const ext = extMatch?.[1] ?? '';
+  const expectedMime = EXTENSION_TO_MIME[ext];
+  if (!expectedMime || expectedMime !== file.type) {
+    throw new Error(
+      `File extension .${ext || '(none)'} does not match declared file type ${file.type}.`
     );
   }
 

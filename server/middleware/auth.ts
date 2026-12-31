@@ -62,7 +62,11 @@ export function createAuthMiddleware(
       const userRecord =
         store.kind === 'unconfigured' ? null : await store.get('users', verified.uid);
 
-      const status = userRecord?.status ?? 'active';
+      const status = userRecord?.status ?? verified.accountStatus ?? 'active';
+      if (status === 'deactivated' || verified.disabled === true) {
+        next(new ForbiddenError('This account has been deactivated.', 'ACCOUNT_DEACTIVATED'));
+        return;
+      }
       if (status === 'suspended') {
         next(new ForbiddenError('This account is suspended.', 'ACCOUNT_SUSPENDED'));
         return;

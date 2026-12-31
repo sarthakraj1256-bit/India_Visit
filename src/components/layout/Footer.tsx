@@ -75,7 +75,6 @@ export function Footer({ onOpenInquiry }: FooterProps) {
                   concierge@indiavisit.example
                 </a>
               </li>
-              <li>Base: New Delhi & Jaipur (planning desk setup in progress)</li>
               <li>
                 Official e-Visa information:{' '}
                 <a
@@ -98,11 +97,6 @@ export function Footer({ onOpenInquiry }: FooterProps) {
 
         <div className="pt-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-cream/65">
           <p>© {new Date().getFullYear()} India Visit. All rights reserved.</p>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-            <span>Phase 1 Frontend Preview</span>
-            <span aria-hidden="true">·</span>
-            <span>No fabricated reviews or partnerships</span>
-          </div>
         </div>
       </div>
     </footer>

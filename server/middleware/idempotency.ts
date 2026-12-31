@@ -9,6 +9,21 @@ export function hashIdempotencyKey(actorUid: string, scope: string, rawKey: stri
   return createHash('sha256').update(`${actorUid}:${scope}:${rawKey}`).digest('hex').slice(0, 40);
 }
 
+function hashPayload(body: unknown): string {
+  const canonical =
+    body && typeof body === 'object' && !Array.isArray(body)
+      ? JSON.stringify(
+          Object.keys(body as Record<string, unknown>)
+            .sort()
+            .reduce<Record<string, unknown>>((acc, key) => {
+              acc[key] = (body as Record<string, unknown>)[key];
+              return acc;
+            }, {})
+        )
+      : JSON.stringify(body ?? null);
+  return createHash('sha256').update(canonical).digest('hex');
+}
+
 export function requireIdempotencyKey(store: DataStore, scope: string) {
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     const rawKey = req.header('idempotency-key')?.trim();
@@ -26,6 +41,7 @@ export function requireIdempotencyKey(store: DataStore, scope: string) {
     try {
       const auth = getAuth(res);
       const keyHash = hashIdempotencyKey(auth.uid, scope, rawKey);
+      const payloadHash = hashPayload(req.body);
       const existing = await store.get('idempotencyKeys', keyHash);
 
       if (existing) {
@@ -33,12 +49,25 @@ export function requireIdempotencyKey(store: DataStore, scope: string) {
           next(new ConflictError('Idempotency key conflict.'));
           return;
         }
-        res.setHeader('Idempotency-Replayed', 'true');
-        res.status(existing.statusCode).json(existing.responseBody);
-        return;
+        const expiresAtMs = Date.parse(existing.expiresAt);
+        const isExpired = Number.isFinite(expiresAtMs) && expiresAtMs <= Date.now();
+        if (!isExpired) {
+          if (existing.payloadHash && existing.payloadHash !== payloadHash) {
+            next(
+              new ConflictError(
+                'Idempotency-Key was already used with a different request payload.',
+                'IDEMPOTENCY_KEY_REUSED'
+              )
+            );
+            return;
+          }
+          res.setHeader('Idempotency-Replayed', 'true');
+          res.status(existing.statusCode).json(existing.responseBody);
+          return;
+        }
       }
 
-      res.locals.idempotency = { keyHash, rawKey, actorUid: auth.uid, scope };
+      res.locals.idempotency = { keyHash, rawKey, payloadHash, actorUid: auth.uid, scope };
       next();
     } catch (err) {
       next(err);
@@ -53,7 +82,7 @@ export async function saveIdempotencyResponse(
   responseBody: unknown
 ): Promise<void> {
   const ctx = res.locals.idempotency as
-    | { keyHash: string; actorUid: string; scope: string }
+    | { keyHash: string; payloadHash: string; actorUid: string; scope: string }
     | undefined;
   if (!ctx) return;
 
@@ -62,6 +91,7 @@ export async function saveIdempotencyResponse(
     key: ctx.keyHash,
     actorUid: ctx.actorUid,
     scope: ctx.scope,
+    payloadHash: ctx.payloadHash,
     statusCode,
     responseBody,
     createdAt: new Date(now).toISOString(),

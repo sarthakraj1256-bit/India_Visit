@@ -202,15 +202,48 @@ service cloud.firestore {
         && isValidE164Phone(ec.phone);
     }
 
+    function isValidTravelPreferences(prefs) {
+      return prefs is map
+        && prefs.keys().hasOnly(['pace', 'budgetTier', 'interests', 'preferredMonths'])
+        && (!('pace' in prefs) || prefs.pace in ['relaxed', 'balanced', 'active'])
+        && (!('budgetTier' in prefs) || prefs.budgetTier in ['boutique', 'luxury', 'ultra_luxury'])
+        && (!('interests' in prefs) || (prefs.interests is list && prefs.interests.size() <= 12))
+        && (!('preferredMonths' in prefs) || (prefs.preferredMonths is list && prefs.preferredMonths.size() <= 12));
+    }
+
     function isValidTravellerProfile(data, uid) {
       return data.keys().hasAll(['uid', 'nationalityCode', 'consentAcceptedAt', 'updatedAt'])
-        && data.keys().hasOnly(['uid', 'nationalityCode', 'phone', 'emergencyContact', 'dietaryNotes', 'accessibilityNotes', 'consentAcceptedAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid',
+          'nationalityCode',
+          'passportCountryCode',
+          'phone',
+          'emergencyContact',
+          'dietaryNotes',
+          'accessibilityNotes',
+          'travelPreferences',
+          'plannedTravelStart',
+          'plannedTravelEnd',
+          'defaultTravellerCount',
+          'savedDestinationIds',
+          'savedExperienceIds',
+          'consentAcceptedAt',
+          'updatedAt'
+        ])
         && data.uid is string && data.uid == uid
         && data.nationalityCode is string && data.nationalityCode.matches('^[A-Z]{2}$')
+        && (!('passportCountryCode' in data) || (data.passportCountryCode is string && data.passportCountryCode.matches('^[A-Z]{2}$')))
         && (!('phone' in data) || isValidE164Phone(data.phone))
         && (!('emergencyContact' in data) || isValidEmergencyContact(data.emergencyContact))
         && (!('dietaryNotes' in data) || (data.dietaryNotes is string && data.dietaryNotes.size() <= 300))
         && (!('accessibilityNotes' in data) || (data.accessibilityNotes is string && data.accessibilityNotes.size() <= 300))
+        && (!('travelPreferences' in data) || isValidTravelPreferences(data.travelPreferences))
+        && (!('plannedTravelStart' in data) || isValidIsoDate(data.plannedTravelStart))
+        && (!('plannedTravelEnd' in data) || isValidIsoDate(data.plannedTravelEnd))
+        && (!('plannedTravelStart' in data) || !('plannedTravelEnd' in data) || data.plannedTravelEnd >= data.plannedTravelStart)
+        && (!('defaultTravellerCount' in data) || (data.defaultTravellerCount is int && data.defaultTravellerCount >= 1 && data.defaultTravellerCount <= 20))
+        && (!('savedDestinationIds' in data) || (data.savedDestinationIds is list && data.savedDestinationIds.size() <= 50))
+        && (!('savedExperienceIds' in data) || (data.savedExperienceIds is list && data.savedExperienceIds.size() <= 50))
         && data.updatedAt == request.time;
     }
 
@@ -669,6 +702,7 @@ service cloud.firestore {
         && incoming().travellerId == request.auth.uid
         && exists(/databases/$(database)/documents/trips/$(incoming().tripId))
         && get(/databases/$(database)/documents/trips/$(incoming().tripId)).data.ownerId == request.auth.uid
+        && !(get(/databases/$(database)/documents/trips/$(incoming().tripId)).data.status in ['completed', 'cancelled'])
         && exists(/databases/$(database)/documents/experiences/$(incoming().experienceId))
         && get(/databases/$(database)/documents/experiences/$(incoming().experienceId)).data.status == 'published'
         && get(/databases/$(database)/documents/experiences/$(incoming().experienceId)).data.providerId == incoming().providerId;

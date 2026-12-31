@@ -22,14 +22,7 @@ import {
   updateProfile,
   type User,
 } from 'firebase/auth';
-import {
-  collection,
-  doc,
-  getDoc,
-  serverTimestamp,
-  setDoc,
-  updateDoc,
-} from 'firebase/firestore';
+import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { auth, db, testConnection } from '@/src/lib/firebase';
 
 export type AccountStatus = 'active' | 'deactivated' | 'suspended';
@@ -290,30 +283,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSigningIn(true);
       try {
         const cleanReason = (reason ?? '').trim().slice(0, 200);
-        const userRef = doc(db, 'users', current.uid);
-        await updateDoc(userRef, {
-          status: 'deactivated',
-          deactivatedAt: serverTimestamp(),
-          ...(cleanReason ? { deactivationReason: cleanReason } : {}),
-          updatedAt: serverTimestamp(),
+        const idToken = await current.getIdToken(true);
+        const response = await fetch('/api/v1/auth/deactivate', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${idToken}`,
+          },
+          body: JSON.stringify(cleanReason ? { reason: cleanReason } : {}),
         });
 
-        await setDoc(doc(collection(db, 'consentRecords')), {
-          ownerId: current.uid,
-          consentType: 'deactivation',
-          version: '1.0',
-          granted: false,
-          recordedAt: serverTimestamp(),
-        }).catch(() => {});
+        if (!response.ok) {
+          const payload = (await response.json().catch(() => null)) as {
+            error?: { code?: string; message?: string };
+          } | null;
+          if (response.status === 503 || payload?.error?.code === 'SERVICE_UNAVAILABLE') {
+            setAuthError(
+              'Account deactivation requires the trusted production backend to disable your login and revoke active sessions. It is disabled in this preview environment.'
+            );
+            return false;
+          }
+          setAuthError(
+            payload?.error?.message ||
+              'Unable to deactivate account right now. Please try again later.'
+          );
+          return false;
+        }
 
         setAccountStatus('deactivated');
         await firebaseSignOut(auth);
-        setAuthNotice('Your account has been deactivated and signed out.');
+        setAuthNotice('Your account has been deactivated, sessions revoked, and signed out.');
         return true;
       } catch {
-        setAuthError(
-          'Unable to deactivate account right now. Ensure your account record exists and try again.'
-        );
+        setAuthError('Unable to reach the account deactivation service. Please try again later.');
         return false;
       } finally {
         setSigningIn(false);

@@ -186,21 +186,23 @@ describe('Firebase Rules, Blueprint & Secrets Static Policy Verification', () =>
     expect(ticketBlock).toContain('allow delete: if false;');
   });
 
-  it('enforces Storage default-deny, owner-only private reads, image-only avatars, locked org verification files, and blocks SVG/HTML', () => {
+  it('enforces Storage default-deny, active-account checks, coupled extension/MIME validation, owner-only reads, locked org KYB files, and blocks SVG/HTML', () => {
     expect(storageRules).toMatch(/match\s+\/\{allPaths=\*\*\}\s*\{\s*allow read, write:\s*if false;\s*\}/);
-    expect(storageRules).toContain('function isSafeImageName(fileName)');
-    expect(storageRules).toContain('\\.(jpg|jpeg|png|webp)$');
-    expect(storageRules).toContain('\\.(jpg|jpeg|png|webp|pdf)$');
-    expect(storageRules).toContain('image/jpeg');
-    expect(storageRules).toContain('image/png');
-    expect(storageRules).toContain('image/webp');
-    expect(storageRules).toContain('application/pdf');
+    expect(storageRules).toContain('function isActiveAccount()');
+    expect(storageRules).toContain("request.auth.token.accountStatus in ['deactivated', 'suspended']");
+    expect(storageRules).toContain('request.auth.token.disabled == true');
+    expect(storageRules).toContain('function isAllowedAvatarFile(fileName)');
+    expect(storageRules).toContain('function isAllowedDocumentFile(fileName)');
+    expect(storageRules).toContain("fileName.matches('^[a-zA-Z0-9_\\\\-]{1,80}\\\\.(jpg|jpeg)$') && request.resource.contentType == 'image/jpeg'");
+    expect(storageRules).toContain("fileName.matches('^[a-zA-Z0-9_\\\\-]{1,80}\\\\.png$') && request.resource.contentType == 'image/png'");
+    expect(storageRules).toContain("fileName.matches('^[a-zA-Z0-9_\\\\-]{1,80}\\\\.webp$') && request.resource.contentType == 'image/webp'");
+    expect(storageRules).toContain("fileName.matches('^[a-zA-Z0-9_\\\\-]{1,80}\\\\.pdf$') && request.resource.contentType == 'application/pdf'");
     expect(storageRules).not.toContain('image/svg+xml');
     expect(storageRules).not.toContain('text/html');
     expect(storageRules).toContain('2 * 1024 * 1024');
     expect(storageRules).toContain('10 * 1024 * 1024');
-    expect(storageRules).toMatch(/match \/users\/\{uid\}\/avatar\/\{fileName\}[\s\S]*?allow read:\s*if isSignedIn\(\) && request\.auth\.uid == uid;[\s\S]*?isSafeImageName\(fileName\)/);
-    expect(storageRules).toMatch(/match \/users\/\{uid\}\/documents\/\{fileName\}[\s\S]*?allow read:\s*if isSignedIn\(\) && request\.auth\.uid == uid;/);
+    expect(storageRules).toMatch(/match \/users\/\{uid\}\/avatar\/\{fileName\}[\s\S]*?allow read:\s*if isActiveSignedIn\(\) && request\.auth\.uid == uid;[\s\S]*?isActiveVerified\(\)[\s\S]*?isAllowedAvatarFile\(fileName\)/);
+    expect(storageRules).toMatch(/match \/users\/\{uid\}\/documents\/\{fileName\}[\s\S]*?allow read:\s*if isActiveSignedIn\(\) && request\.auth\.uid == uid;[\s\S]*?isActiveVerified\(\)[\s\S]*?isAllowedDocumentFile\(fileName\)/);
     expect(storageRules).toMatch(/match \/organisations\/\{orgId\}\/verification\/\{fileName\}\s*\{\s*allow read, write:\s*if false;\s*\}/);
     expect(storageRules).toMatch(/match \/public\/destinations\/\{destinationId\}\/\{fileName\}[\s\S]*?allow write:\s*if false;/);
   });

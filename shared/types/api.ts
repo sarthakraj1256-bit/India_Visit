@@ -8,10 +8,13 @@ export type ApiErrorCode =
   | 'APP_CHECK_REQUIRED'
   | 'FORBIDDEN'
   | 'ACCOUNT_SUSPENDED'
+  | 'ACCOUNT_DEACTIVATED'
   | 'NOT_FOUND'
   | 'CONFLICT'
   | 'TERMINAL_STATE_LOCKED'
   | 'IDEMPOTENCY_KEY_REQUIRED'
+  | 'IDEMPOTENCY_KEY_REUSED'
+  | 'TICKET_MESSAGE_LIMIT_REACHED'
   | 'PAYLOAD_TOO_LARGE'
   | 'UNPROCESSABLE_ENTITY'
   | 'RATE_LIMITED'
@@ -50,7 +53,7 @@ export interface AuthenticatedContext {
   emailVerified: boolean;
   role: UserRole;
   organisationId: string | null;
-  status: 'active' | 'suspended';
+  status: 'active' | 'deactivated' | 'suspended';
   mfaVerified: boolean;
 }
 
@@ -61,15 +64,23 @@ export interface UserRecord {
   emailVerified: boolean;
   role: UserRole;
   organisationId: string | null;
-  status: 'active' | 'suspended';
+  status: 'active' | 'deactivated' | 'suspended';
   preferredLanguage: string;
   createdAt: string;
   updatedAt: string;
 }
 
+export interface TravellerPreferences {
+  pace?: 'relaxed' | 'balanced' | 'active';
+  budgetTier?: 'boutique' | 'luxury' | 'ultra_luxury';
+  interests?: string[];
+  preferredMonths?: string[];
+}
+
 export interface TravellerProfileRecord {
   uid: string;
   nationalityCode: string;
+  passportCountryCode?: string;
   phone?: string;
   emergencyContact?: {
     name: string;
@@ -78,6 +89,12 @@ export interface TravellerProfileRecord {
   };
   dietaryNotes?: string;
   accessibilityNotes?: string;
+  travelPreferences?: TravellerPreferences;
+  plannedTravelStart?: string;
+  plannedTravelEnd?: string;
+  defaultTravellerCount?: number;
+  savedDestinationIds?: string[];
+  savedExperienceIds?: string[];
   consentAcceptedAt: string;
   updatedAt: string;
 }
@@ -235,6 +252,7 @@ export interface IdempotencyEntry {
   key: string;
   actorUid: string;
   scope: string;
+  payloadHash?: string;
   statusCode: number;
   responseBody: unknown;
   createdAt: string;
