@@ -10,6 +10,7 @@ interface OverviewSectionProps {
   snapshot: PortalSnapshot;
   onNavigate: (section: PortalSectionId) => void;
   onCreateTrip: () => void;
+  onOpenPlanner?: () => void;
 }
 
 const PORTAL_HERO_ILLUSTRATION = '/src/assets/images/portal_hero_compass_1798671854129.jpg';
@@ -21,6 +22,7 @@ export function OverviewSection({
   snapshot,
   onNavigate,
   onCreateTrip,
+  onOpenPlanner,
 }: OverviewSectionProps) {
   const firstName = displayName.split(' ')[0] || 'Traveller';
   const savedDestIds = snapshot.profile?.savedDestinationIds ?? [];
@@ -83,10 +85,10 @@ export function OverviewSection({
           <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
-              onClick={onCreateTrip}
+              onClick={onOpenPlanner ?? onCreateTrip}
               className="min-h-[44px] px-5 py-2.5 rounded-lg bg-burgundy text-cream text-sm font-medium hover:bg-burgundy-deep transition-colors cursor-pointer whitespace-nowrap"
             >
-              Plan a Trip
+              {onOpenPlanner ? 'Open Trip Planner' : 'Plan a Trip'}
             </button>
             <button
               type="button"

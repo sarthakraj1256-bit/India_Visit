@@ -8,9 +8,10 @@ gsap.registerPlugin(ScrollTrigger);
 
 interface PlanningStepsSectionProps {
   onOpenInquiry: () => void;
+  onOpenPlanner?: () => void;
 }
 
-export function PlanningStepsSection({ onOpenInquiry }: PlanningStepsSectionProps) {
+export function PlanningStepsSection({ onOpenInquiry, onOpenPlanner }: PlanningStepsSectionProps) {
   const sectionRef = useRef<HTMLElement>(null);
   const progressRef = useRef<HTMLDivElement>(null);
   const { prefersReducedMotion } = useDeviceCapabilities();
@@ -75,13 +76,24 @@ export function PlanningStepsSection({ onOpenInquiry }: PlanningStepsSectionProp
             </h2>
           </div>
 
-          <button
-            type="button"
-            onClick={onOpenInquiry}
-            className="self-start md:self-auto inline-flex items-center justify-center min-h-[44px] px-6 py-2.5 rounded-lg bg-burgundy text-cream text-sm font-medium hover:bg-burgundy-deep transition-colors cursor-pointer whitespace-nowrap"
-          >
-            Begin Step 01
-          </button>
+          <div className="flex flex-wrap items-center gap-3 self-start md:self-auto">
+            {onOpenPlanner && (
+              <button
+                type="button"
+                onClick={onOpenPlanner}
+                className="inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 rounded-lg border border-burgundy/35 text-burgundy text-sm font-medium hover:bg-cream-warm transition-colors cursor-pointer whitespace-nowrap"
+              >
+                Open Trip Planner
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onOpenInquiry}
+              className="inline-flex items-center justify-center min-h-[44px] px-6 py-2.5 rounded-lg bg-burgundy text-cream text-sm font-medium hover:bg-burgundy-deep transition-colors cursor-pointer whitespace-nowrap"
+            >
+              Begin Step 01
+            </button>
+          </div>
         </div>
 
         {/* GSAP-controlled subtle progress rail */}

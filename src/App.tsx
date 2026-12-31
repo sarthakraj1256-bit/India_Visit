@@ -16,39 +16,53 @@ import { VerifiedStoriesSection } from '@/src/components/sections/VerifiedStorie
 import { FaqSection } from '@/src/components/sections/FaqSection';
 import { JourneyInquiryModal } from '@/src/components/modals/JourneyInquiryModal';
 import { TravellerPortal } from '@/src/components/portal/TravellerPortal';
+import { TripPlanner } from '@/src/components/planner/TripPlanner';
+import { SharedItineraryView } from '@/src/components/planner/SharedItineraryView';
 import { ErrorBoundary } from '@/src/components/ui/ErrorBoundary';
 import { AuthProvider } from '@/src/context/AuthContext';
+
+type AppRoute =
+  | { view: 'home' }
+  | { view: 'portal' }
+  | { view: 'planner' }
+  | { view: 'shared'; shareId: string };
+
+function parseHashRoute(): AppRoute {
+  if (typeof window === 'undefined') return { view: 'home' };
+  const hash = window.location.hash;
+  if (hash === '#portal') return { view: 'portal' };
+  if (hash === '#planner') return { view: 'planner' };
+  const shareMatch = /^#planner\/share\/([a-zA-Z0-9_-]{8,128})$/.exec(hash);
+  if (shareMatch) return { view: 'shared', shareId: shareMatch[1] };
+  return { view: 'home' };
+}
 
 export default function App() {
   const [inquiryOpen, setInquiryOpen] = useState(false);
   const [preselectedDestination, setPreselectedDestination] = useState<string | null>(null);
-  const [portalOpen, setPortalOpen] = useState(() =>
-    typeof window !== 'undefined' ? window.location.hash === '#portal' : false
-  );
+  const [route, setRoute] = useState<AppRoute>(() => parseHashRoute());
 
   useEffect(() => {
-    const syncHash = () => {
-      setPortalOpen(window.location.hash === '#portal');
-    };
+    const syncHash = () => setRoute(parseHashRoute());
     window.addEventListener('hashchange', syncHash);
     return () => window.removeEventListener('hashchange', syncHash);
   }, []);
 
-  const openPortal = () => {
-    if (window.location.hash !== '#portal') {
-      window.location.hash = '#portal';
+  const navigateHash = (hash: string | null) => {
+    if (hash) {
+      if (window.location.hash !== hash) {
+        window.location.hash = hash;
+      }
+    } else if (window.location.hash) {
+      history.pushState(null, '', window.location.pathname + window.location.search);
     }
-    setPortalOpen(true);
+    setRoute(parseHashRoute());
     window.scrollTo({ top: 0, behavior: 'auto' });
   };
 
-  const closePortal = () => {
-    if (window.location.hash === '#portal') {
-      history.pushState(null, '', window.location.pathname + window.location.search);
-    }
-    setPortalOpen(false);
-    window.scrollTo({ top: 0, behavior: 'auto' });
-  };
+  const openPortal = () => navigateHash('#portal');
+  const openPlanner = () => navigateHash('#planner');
+  const closeToHome = () => navigateHash(null);
 
   const openInquiry = (destination?: string) => {
     setPreselectedDestination(destination ?? null);
@@ -69,8 +83,16 @@ export default function App() {
             </div>
           }
         >
-          {portalOpen ? (
-            <TravellerPortal onExitPortal={closePortal} />
+          {route.view === 'portal' ? (
+            <TravellerPortal onExitPortal={closeToHome} onOpenPlanner={openPlanner} />
+          ) : route.view === 'planner' ? (
+            <TripPlanner onExit={closeToHome} onOpenPortal={openPortal} />
+          ) : route.view === 'shared' ? (
+            <SharedItineraryView
+              shareId={route.shareId}
+              onExit={closeToHome}
+              onOpenPlanner={openPlanner}
+            />
           ) : (
             <div className="min-h-screen flex flex-col bg-cream text-ink">
               <a
@@ -80,19 +102,26 @@ export default function App() {
                 Skip to main content
               </a>
 
-              <Navbar onOpenInquiry={() => openInquiry()} onOpenPortal={openPortal} />
+              <Navbar
+                onOpenInquiry={() => openInquiry()}
+                onOpenPortal={openPortal}
+                onOpenPlanner={openPlanner}
+              />
 
               <main id="main-content" className="flex-1">
                 <HeroSection onOpenInquiry={() => openInquiry()} />
                 <DestinationsSection onSelectForInquiry={(name) => openInquiry(name)} />
                 <ExperiencesSection />
                 <TrustPassSection />
-                <PlanningStepsSection onOpenInquiry={() => openInquiry()} />
+                <PlanningStepsSection
+                  onOpenInquiry={() => openInquiry()}
+                  onOpenPlanner={openPlanner}
+                />
                 <VerifiedStoriesSection onOpenInquiry={() => openInquiry()} />
                 <FaqSection />
               </main>
 
-              <Footer onOpenInquiry={() => openInquiry()} />
+              <Footer onOpenInquiry={() => openInquiry()} onOpenPlanner={openPlanner} />
 
               <JourneyInquiryModal
                 isOpen={inquiryOpen}

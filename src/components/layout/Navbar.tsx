@@ -7,6 +7,7 @@ import { AuthModal } from '@/src/components/auth/AuthModal';
 interface NavbarProps {
   onOpenInquiry: () => void;
   onOpenPortal?: () => void;
+  onOpenPlanner?: () => void;
 }
 
 const NAV_LINKS = [
@@ -17,7 +18,7 @@ const NAV_LINKS = [
   { label: 'FAQ', href: '#faq' },
 ];
 
-export function Navbar({ onOpenInquiry, onOpenPortal }: NavbarProps) {
+export function Navbar({ onOpenInquiry, onOpenPortal, onOpenPlanner }: NavbarProps) {
   const { user, authReady, signingIn } = useAuth();
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -60,7 +61,7 @@ export function Navbar({ onOpenInquiry, onOpenPortal }: NavbarProps) {
           {/* Zone 2: 5 concise single-line text nav links */}
           <nav
             aria-label="Primary navigation"
-            className="hidden lg:flex items-center gap-7"
+            className="hidden lg:flex items-center gap-6"
           >
             {NAV_LINKS.map((link) => (
               <a
@@ -75,6 +76,19 @@ export function Navbar({ onOpenInquiry, onOpenPortal }: NavbarProps) {
                 {link.label}
               </a>
             ))}
+            {onOpenPlanner && (
+              <button
+                type="button"
+                onClick={onOpenPlanner}
+                className={`text-sm font-medium whitespace-nowrap shrink-0 transition-colors relative py-1 cursor-pointer after:content-[''] after:absolute after:left-0 after:bottom-0 after:h-[1px] after:w-0 hover:after:w-full after:transition-all after:duration-200 ${
+                  scrolled
+                    ? 'text-burgundy hover:text-terracotta after:bg-terracotta'
+                    : 'text-gold-soft hover:text-cream after:bg-gold-soft'
+                }`}
+              >
+                Trip Planner
+              </button>
+            )}
           </nav>
 
           {/* Zone 3: Auth + 1 primary CTA (+ mobile menu button on small viewports) */}
@@ -189,6 +203,18 @@ export function Navbar({ onOpenInquiry, onOpenPortal }: NavbarProps) {
                       {link.label}
                     </a>
                   ))}
+                  {onOpenPlanner && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        onOpenPlanner();
+                      }}
+                      className="min-h-[48px] w-full flex items-center justify-between text-base font-medium text-burgundy hover:text-terracotta border-b border-line/60 transition-colors text-left cursor-pointer"
+                    >
+                      <span>Trip Planner</span>
+                    </button>
+                  )}
                   {onOpenPortal && (
                     <button
                       type="button"

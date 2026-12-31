@@ -45,6 +45,7 @@ import type {
 
 interface TravellerPortalProps {
   onExitPortal: () => void;
+  onOpenPlanner?: () => void;
   onProfileChange?: (savedDestIds: string[], savedExpIds: string[]) => void;
 }
 
@@ -88,7 +89,11 @@ const EMPTY_SNAPSHOT: PortalSnapshot = {
   notifications: [],
 };
 
-export function TravellerPortal({ onExitPortal, onProfileChange }: TravellerPortalProps) {
+export function TravellerPortal({
+  onExitPortal,
+  onOpenPlanner,
+  onProfileChange,
+}: TravellerPortalProps) {
   const { user, authReady } = useAuth();
   const [section, setSection] = useState<PortalSectionId>('overview');
   const [snapshot, setSnapshot] = useState<PortalSnapshot>(EMPTY_SNAPSHOT);
@@ -446,6 +451,7 @@ export function TravellerPortal({ onExitPortal, onProfileChange }: TravellerPort
                   emailVerified={Boolean(user?.emailVerified)}
                   snapshot={snapshot}
                   onNavigate={setSection}
+                  onOpenPlanner={onOpenPlanner}
                   onCreateTrip={() => {
                     setOpenTripCreate(true);
                     setSection('trips');
@@ -487,6 +493,7 @@ export function TravellerPortal({ onExitPortal, onProfileChange }: TravellerPort
                   onCreateTrip={handleCreateTrip}
                   onTransitionTrip={handleTransitionTrip}
                   onCreateItinerary={handleCreateItinerary}
+                  onOpenPlanner={onOpenPlanner}
                 />
               )}
               {section === 'bookings' && (

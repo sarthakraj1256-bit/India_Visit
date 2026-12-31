@@ -1,8 +1,9 @@
 interface FooterProps {
   onOpenInquiry: () => void;
+  onOpenPlanner?: () => void;
 }
 
-export function Footer({ onOpenInquiry }: FooterProps) {
+export function Footer({ onOpenInquiry, onOpenPlanner }: FooterProps) {
   return (
     <footer className="bg-burgundy-deep text-cream on-dark">
       <div className="max-w-[1280px] mx-auto px-5 sm:px-8 pt-16 pb-10">
@@ -57,6 +58,17 @@ export function Footer({ onOpenInquiry }: FooterProps) {
                   Frequently Asked Questions
                 </a>
               </li>
+              {onOpenPlanner && (
+                <li>
+                  <button
+                    type="button"
+                    onClick={onOpenPlanner}
+                    className="hover:text-cream transition-colors cursor-pointer"
+                  >
+                    Interactive Trip Planner
+                  </button>
+                </li>
+              )}
             </ul>
           </div>
 

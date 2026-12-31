@@ -18,6 +18,7 @@ interface TripsAndItinerariesSectionProps {
   onCreateTrip: (payload: CreateTripPayload) => Promise<TripRecord>;
   onTransitionTrip: (tripId: string, status: 'planning' | 'cancelled') => Promise<void>;
   onCreateItinerary: (payload: CreateItineraryPayload) => Promise<void>;
+  onOpenPlanner?: () => void;
 }
 
 type TripFilter = 'all' | 'active' | 'completed' | 'cancelled';
@@ -38,6 +39,7 @@ export function TripsAndItinerariesSection({
   onCreateTrip,
   onTransitionTrip,
   onCreateItinerary,
+  onOpenPlanner,
 }: TripsAndItinerariesSectionProps) {
   const [filter, setFilter] = useState<TripFilter>('all');
   const [createOpen, setCreateOpen] = useState(openCreateInitially);
@@ -171,26 +173,37 @@ export function TripsAndItinerariesSection({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            setError(null);
-            setCreateOpen((v) => !v);
-          }}
-          className="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-burgundy text-cream text-xs font-medium hover:bg-burgundy-deep transition-colors cursor-pointer whitespace-nowrap shrink-0"
-        >
-          {createOpen ? (
-            <>
-              <X className="w-4 h-4" aria-hidden="true" />
-              Close Form
-            </>
-          ) : (
-            <>
-              <Plus className="w-4 h-4" aria-hidden="true" />
-              New Trip
-            </>
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          {onOpenPlanner && (
+            <button
+              type="button"
+              onClick={onOpenPlanner}
+              className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-burgundy/35 text-burgundy text-xs font-medium hover:bg-cream-warm transition-colors cursor-pointer whitespace-nowrap"
+            >
+              Open Map Planner
+            </button>
           )}
-        </button>
+          <button
+            type="button"
+            onClick={() => {
+              setError(null);
+              setCreateOpen((v) => !v);
+            }}
+            className="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-burgundy text-cream text-xs font-medium hover:bg-burgundy-deep transition-colors cursor-pointer whitespace-nowrap"
+          >
+            {createOpen ? (
+              <>
+                <X className="w-4 h-4" aria-hidden="true" />
+                Close Form
+              </>
+            ) : (
+              <>
+                <Plus className="w-4 h-4" aria-hidden="true" />
+                New Trip
+              </>
+            )}
+          </button>
+        </div>
       </div>
 
       {error && (

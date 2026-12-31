@@ -4,6 +4,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  limit,
   query,
   serverTimestamp,
   setDoc,
@@ -122,7 +123,7 @@ export async function listMyTripPlans(): Promise<TripPlanRecord[]> {
   const user = auth.currentUser;
   if (!user) return [];
   try {
-    const q = query(collection(db, 'tripPlans'), where('ownerId', '==', user.uid));
+    const q = query(collection(db, 'tripPlans'), where('ownerId', '==', user.uid), limit(50));
     const snap = await getDocs(q);
     return snap.docs
       .map((d) => mapTripPlanDoc(d.id, d.data() as Record<string, unknown>))
