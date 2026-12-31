@@ -4,6 +4,8 @@ export const USER_ROLES = [
   'partner_staff',
   'support_agent',
   'content_editor',
+  'content_reviewer',
+  'read_only_admin',
   'admin',
   'super_admin',
 ] as const;
@@ -15,9 +17,19 @@ export const PRIVILEGED_MFA_ROLES: ReadonlySet<UserRole> = new Set<UserRole>([
   'super_admin',
 ]);
 
+export const CMS_ROLES: ReadonlySet<UserRole> = new Set<UserRole>([
+  'content_editor',
+  'content_reviewer',
+  'read_only_admin',
+  'admin',
+  'super_admin',
+]);
+
 export const STAFF_ROLES: ReadonlySet<UserRole> = new Set<UserRole>([
   'support_agent',
   'content_editor',
+  'content_reviewer',
+  'read_only_admin',
   'admin',
   'super_admin',
 ]);
@@ -55,7 +67,22 @@ export type Permission =
   | 'concierge:use'
   | 'admin:overview'
   | 'audit:read'
-  | 'uploads:validate';
+  | 'uploads:validate'
+  | 'info_cms:view'
+  | 'info_cms:create_draft'
+  | 'info_cms:edit_own_draft'
+  | 'info_cms:edit_any'
+  | 'info_cms:submit_review'
+  | 'info_cms:review'
+  | 'info_cms:approve'
+  | 'info_cms:publish'
+  | 'info_cms:archive'
+  | 'info_cms:delete'
+  | 'info_cms:manage_sources'
+  | 'info_cms:manage_categories'
+  | 'info_cms:manage_roles'
+  | 'info_cms:manage_settings'
+  | 'info_cms:audit_read';
 
 export const ROLE_PERMISSIONS: Readonly<Record<UserRole, ReadonlySet<Permission>>> = {
   traveller: new Set<Permission>([
@@ -130,6 +157,38 @@ export const ROLE_PERMISSIONS: Readonly<Record<UserRole, ReadonlySet<Permission>
     'notifications:read_own',
     'concierge:use',
     'uploads:validate',
+    // Phase 3 CMS: editors can draft, edit own drafts, submit for review; CANNOT approve, publish, delete, or read audit logs
+    'info_cms:view',
+    'info_cms:create_draft',
+    'info_cms:edit_own_draft',
+    'info_cms:submit_review',
+  ]),
+  content_reviewer: new Set<Permission>([
+    'profile:read_own',
+    'profile:write_own',
+    'destinations:read_public',
+    'experiences:read_public',
+    'providers:read_public',
+    'notifications:read_own',
+    'uploads:validate',
+    // Phase 3 CMS: reviewers inspect submissions, verify sources, approve/reject (never own articles); CANNOT change admin permissions or delete
+    'info_cms:view',
+    'info_cms:review',
+    'info_cms:approve',
+    'info_cms:manage_sources',
+    'info_cms:audit_read',
+  ]),
+  read_only_admin: new Set<Permission>([
+    'profile:read_own',
+    'profile:write_own',
+    'destinations:read_public',
+    'experiences:read_public',
+    'providers:read_public',
+    'notifications:read_own',
+    'audit:read',
+    // Phase 3 CMS: read-only access to published/admin content and reports; zero write actions
+    'info_cms:view',
+    'info_cms:audit_read',
   ]),
   admin: new Set<Permission>([
     'profile:read_own',
@@ -164,6 +223,18 @@ export const ROLE_PERMISSIONS: Readonly<Record<UserRole, ReadonlySet<Permission>
     'admin:overview',
     'audit:read',
     'uploads:validate',
+    'info_cms:view',
+    'info_cms:create_draft',
+    'info_cms:edit_own_draft',
+    'info_cms:edit_any',
+    'info_cms:submit_review',
+    'info_cms:review',
+    'info_cms:approve',
+    'info_cms:publish',
+    'info_cms:archive',
+    'info_cms:manage_sources',
+    'info_cms:manage_categories',
+    'info_cms:audit_read',
   ]),
   super_admin: new Set<Permission>([
     'profile:read_own',
@@ -199,11 +270,91 @@ export const ROLE_PERMISSIONS: Readonly<Record<UserRole, ReadonlySet<Permission>
     'admin:overview',
     'audit:read',
     'uploads:validate',
+    'info_cms:view',
+    'info_cms:create_draft',
+    'info_cms:edit_own_draft',
+    'info_cms:edit_any',
+    'info_cms:submit_review',
+    'info_cms:review',
+    'info_cms:approve',
+    'info_cms:publish',
+    'info_cms:archive',
+    'info_cms:delete',
+    'info_cms:manage_sources',
+    'info_cms:manage_categories',
+    'info_cms:manage_roles',
+    'info_cms:manage_settings',
+    'info_cms:audit_read',
   ]),
 };
 
+export interface CmsCapabilities {
+  canViewCms: boolean;
+  canCreateDraft: boolean;
+  canEditOwnDraft: boolean;
+  canEditAny: boolean;
+  canSubmitReview: boolean;
+  canReview: boolean;
+  canApprove: boolean;
+  canPublish: boolean;
+  canArchive: boolean;
+  canDelete: boolean;
+  canManageSources: boolean;
+  canManageCategories: boolean;
+  canManageRoles: boolean;
+  canManageSettings: boolean;
+  canViewAuditLogs: boolean;
+}
+
+export function isUserRole(value: unknown): value is UserRole {
+  return typeof value === 'string' && (USER_ROLES as readonly string[]).includes(value);
+}
+
+export function isCmsRole(role: UserRole | null | undefined): role is UserRole {
+  return Boolean(role && CMS_ROLES.has(role));
+}
+
 export function hasPermission(role: UserRole, permission: Permission): boolean {
   return ROLE_PERMISSIONS[role]?.has(permission) ?? false;
+}
+
+export function getCmsCapabilities(role: UserRole | null | undefined): CmsCapabilities {
+  if (!role || !isUserRole(role)) {
+    return {
+      canViewCms: false,
+      canCreateDraft: false,
+      canEditOwnDraft: false,
+      canEditAny: false,
+      canSubmitReview: false,
+      canReview: false,
+      canApprove: false,
+      canPublish: false,
+      canArchive: false,
+      canDelete: false,
+      canManageSources: false,
+      canManageCategories: false,
+      canManageRoles: false,
+      canManageSettings: false,
+      canViewAuditLogs: false,
+    };
+  }
+  return {
+    canViewCms: hasPermission(role, 'info_cms:view'),
+    canCreateDraft: hasPermission(role, 'info_cms:create_draft'),
+    canEditOwnDraft: hasPermission(role, 'info_cms:edit_own_draft'),
+    canEditAny: hasPermission(role, 'info_cms:edit_any'),
+    canSubmitReview: hasPermission(role, 'info_cms:submit_review'),
+    canReview: hasPermission(role, 'info_cms:review'),
+    canApprove: hasPermission(role, 'info_cms:approve'),
+    canPublish: hasPermission(role, 'info_cms:publish'),
+    canArchive: hasPermission(role, 'info_cms:archive'),
+    canDelete: hasPermission(role, 'info_cms:delete'),
+    canManageSources: hasPermission(role, 'info_cms:manage_sources'),
+    canManageCategories: hasPermission(role, 'info_cms:manage_categories'),
+    canManageRoles: hasPermission(role, 'info_cms:manage_roles'),
+    canManageSettings: hasPermission(role, 'info_cms:manage_settings'),
+    canViewAuditLogs: hasPermission(role, 'info_cms:audit_read'),
+  };
 }
 
 export function isPrivilegedRole(role: UserRole): boolean {

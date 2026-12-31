@@ -4,6 +4,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  limit,
   query,
   runTransaction,
   serverTimestamp,
@@ -282,13 +283,13 @@ export async function loadPortalSnapshot(): Promise<PortalSnapshot> {
     await Promise.all([
       getDoc(doc(db, 'users', uid)).catch(() => null),
       getDoc(doc(db, 'travellerProfiles', uid)).catch(() => null),
-      getDocs(query(collection(db, 'trips'), where('ownerId', '==', uid))).catch(() => null),
-      getDocs(query(collection(db, 'itineraries'), where('ownerId', '==', uid))).catch(() => null),
-      getDocs(query(collection(db, 'bookingRequests'), where('travellerId', '==', uid))).catch(
+      getDocs(query(collection(db, 'trips'), where('ownerId', '==', uid), limit(50))).catch(() => null),
+      getDocs(query(collection(db, 'itineraries'), where('ownerId', '==', uid), limit(50))).catch(() => null),
+      getDocs(query(collection(db, 'bookingRequests'), where('travellerId', '==', uid), limit(50))).catch(
         () => null
       ),
-      getDocs(query(collection(db, 'supportTickets'), where('ownerId', '==', uid))).catch(() => null),
-      getDocs(query(collection(db, 'notifications'), where('recipientUid', '==', uid))).catch(
+      getDocs(query(collection(db, 'supportTickets'), where('ownerId', '==', uid), limit(50))).catch(() => null),
+      getDocs(query(collection(db, 'notifications'), where('recipientUid', '==', uid), limit(50))).catch(
         () => null
       ),
     ]);

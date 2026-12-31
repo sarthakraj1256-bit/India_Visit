@@ -1,9 +1,10 @@
 interface FooterProps {
   onOpenInquiry: () => void;
   onOpenPlanner?: () => void;
+  onOpenInfoCenter?: () => void;
 }
 
-export function Footer({ onOpenInquiry, onOpenPlanner }: FooterProps) {
+export function Footer({ onOpenInquiry, onOpenPlanner, onOpenInfoCenter }: FooterProps) {
   return (
     <footer className="bg-burgundy-deep text-cream on-dark">
       <div className="max-w-[1280px] mx-auto px-5 sm:px-8 pt-16 pb-10">
@@ -60,13 +61,32 @@ export function Footer({ onOpenInquiry, onOpenPlanner }: FooterProps) {
               </li>
               {onOpenPlanner && (
                 <li>
-                  <button
-                    type="button"
-                    onClick={onOpenPlanner}
-                    className="hover:text-cream transition-colors cursor-pointer"
+                  <a
+                    href="#planner"
+                    onClick={(e) => {
+                      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                      e.preventDefault();
+                      onOpenPlanner();
+                    }}
+                    className="hover:text-cream transition-colors"
                   >
                     Interactive Trip Planner
-                  </button>
+                  </a>
+                </li>
+              )}
+              {onOpenInfoCenter && (
+                <li>
+                  <a
+                    href="#info-center"
+                    onClick={(e) => {
+                      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                      e.preventDefault();
+                      onOpenInfoCenter();
+                    }}
+                    className="hover:text-cream transition-colors"
+                  >
+                    Traveller Information Centre
+                  </a>
                 </li>
               )}
             </ul>

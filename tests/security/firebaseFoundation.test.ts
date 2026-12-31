@@ -31,7 +31,10 @@ describe('Firebase Foundation — Blueprint, Storage Client & Dev Seed Safety', 
     }
     expect(Object.keys(blueprint.entities)).toContain('TripPlan');
     expect(Object.keys(blueprint.entities)).toContain('SharedItinerary');
-    expect(Object.keys(blueprint.entities)).toHaveLength(22);
+    expect(Object.keys(blueprint.entities)).toContain('TravellerPreparationProfile');
+    expect(Object.keys(blueprint.entities)).toContain('InformationArticle');
+    expect(Object.keys(blueprint.entities)).toContain('OfficialSource');
+    expect(Object.keys(blueprint.entities)).toHaveLength(31);
   });
 
   it('enforces safe Storage filename generation and strict MIME/size/extension validation', () => {

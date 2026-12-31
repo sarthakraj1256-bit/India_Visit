@@ -5,6 +5,7 @@ import type {
   DestinationRecord,
   ExperienceRecord,
   IdempotencyEntry,
+  IntegrationConfigRecord,
   ItineraryRecord,
   NotificationRecord,
   OrganisationMemberRecord,
@@ -15,6 +16,16 @@ import type {
   TripRecord,
   UserRecord,
 } from '../../shared/types/api';
+import type {
+  ContentCategoryRecord,
+  InformationArticleRecord,
+  InformationAuditLogRecord,
+  InformationLinkCheckRecord,
+  InformationMaintenanceTaskRecord,
+  InformationReviewRecord,
+  InformationVersionRecord,
+  OfficialSourceRecord,
+} from '../../shared/types/infoCms';
 import { PAGINATION_DEFAULTS } from '../../shared/constants';
 import { ServiceUnavailableError } from '../config/errors';
 import {
@@ -37,7 +48,16 @@ export type CollectionName =
   | 'notifications'
   | 'auditLogs'
   | 'idempotencyKeys'
-  | 'supportPiiGrants';
+  | 'integrationConfigs'
+  | 'supportPiiGrants'
+  | 'informationArticles'
+  | 'officialSources'
+  | 'informationReviews'
+  | 'informationVersions'
+  | 'informationAuditLogs'
+  | 'contentCategories'
+  | 'informationMaintenanceTasks'
+  | 'informationLinkChecks';
 
 export interface CollectionTypeMap {
   users: UserRecord;
@@ -53,10 +73,19 @@ export interface CollectionTypeMap {
   notifications: NotificationRecord;
   auditLogs: AuditLogRecord;
   idempotencyKeys: IdempotencyEntry;
+  integrationConfigs: IntegrationConfigRecord;
   supportPiiGrants: SupportPiiGrantRecord;
+  informationArticles: InformationArticleRecord;
+  officialSources: OfficialSourceRecord;
+  informationReviews: InformationReviewRecord;
+  informationVersions: InformationVersionRecord;
+  informationAuditLogs: InformationAuditLogRecord;
+  contentCategories: ContentCategoryRecord;
+  informationMaintenanceTasks: InformationMaintenanceTaskRecord;
+  informationLinkChecks: InformationLinkCheckRecord;
 }
 
-export type StoreFilterOp = '==' | '!=' | '<' | '<=' | '>' | '>=' | 'in';
+export type StoreFilterOp = '==' | '!=' | '<' | '<=' | '>' | '>=' | 'in' | 'array-contains';
 
 export interface StoreFilter {
   field: string;
@@ -106,6 +135,11 @@ export interface DataStore {
    */
   list<K extends CollectionName>(collection: K, limit?: number): Promise<CollectionTypeMap[K][]>;
   delete<K extends CollectionName>(collection: K, id: string): Promise<void>;
+  /**
+   * Executes a callback atomically so multi-document writes (e.g., article update + immutable version snapshot)
+   * commit together or roll back cleanly on error.
+   */
+  runTransaction<T>(fn: (tx: DataStore) => Promise<T>): Promise<T>;
 }
 
 function clampQueryLimit(limit?: number): number {
@@ -141,18 +175,25 @@ function matchesFilter(doc: Record<string, unknown>, filter: StoreFilter): boole
   if (filter.op === 'in') {
     return Array.isArray(filter.value) && filter.value.includes(actual as never);
   }
+  if (filter.op === 'array-contains') {
+    return Array.isArray(actual) && actual.includes(filter.value as never);
+  }
   switch (filter.op) {
     case '==':
       return actual === filter.value;
     case '!=':
       return actual !== filter.value;
     case '<':
+      if (actual === undefined || actual === null) return false;
       return compareScalars(actual, filter.value) < 0;
     case '<=':
+      if (actual === undefined || actual === null) return false;
       return compareScalars(actual, filter.value) <= 0;
     case '>':
+      if (actual === undefined || actual === null) return false;
       return compareScalars(actual, filter.value) > 0;
     case '>=':
+      if (actual === undefined || actual === null) return false;
       return compareScalars(actual, filter.value) >= 0;
     default:
       return false;
@@ -276,6 +317,33 @@ export class FirestoreDataStore implements DataStore {
   async delete<K extends CollectionName>(collection: K, id: string): Promise<void> {
     await this.db.collection(collection).doc(id).delete();
   }
+
+  async runTransaction<T>(fn: (tx: DataStore) => Promise<T>): Promise<T> {
+    return this.db.runTransaction(async (fsTx) => {
+      const txAdapter: DataStore = {
+        kind: 'firestore',
+        get: async <K extends CollectionName>(collection: K, id: string) => {
+          const snap = await fsTx.get(this.db.collection(collection).doc(id));
+          return snap.exists ? (snap.data() as CollectionTypeMap[K]) : null;
+        },
+        set: async <K extends CollectionName>(
+          collection: K,
+          id: string,
+          value: CollectionTypeMap[K]
+        ) => {
+          fsTx.set(this.db.collection(collection).doc(id), value);
+        },
+        delete: async <K extends CollectionName>(collection: K, id: string) => {
+          fsTx.delete(this.db.collection(collection).doc(id));
+        },
+        query: (collection, options) => this.query(collection, options),
+        count: (collection, filters) => this.count(collection, filters),
+        list: (collection, limit) => this.list(collection, limit),
+        runTransaction: (nestedFn) => nestedFn(txAdapter),
+      };
+      return fn(txAdapter);
+    });
+  }
 }
 
 /**
@@ -318,6 +386,10 @@ export class UnconfiguredDataStore implements DataStore {
   }
 
   async delete<K extends CollectionName>(_c: K, _id: string): Promise<void> {
+    this.fail();
+  }
+
+  async runTransaction<T>(_fn: (tx: DataStore) => Promise<T>): Promise<T> {
     this.fail();
   }
 }
@@ -464,5 +536,25 @@ export class InMemoryTestDataStore implements DataStore {
 
   async delete<K extends CollectionName>(collection: K, id: string): Promise<void> {
     this.table(collection).delete(id);
+  }
+
+  async runTransaction<T>(fn: (tx: DataStore) => Promise<T>): Promise<T> {
+    const backup = new Map<CollectionName, Map<string, unknown>>();
+    for (const [col, tbl] of this.tables.entries()) {
+      const copy = new Map<string, unknown>();
+      for (const [id, val] of tbl.entries()) {
+        copy.set(id, structuredClone(val));
+      }
+      backup.set(col, copy);
+    }
+    try {
+      return await fn(this);
+    } catch (err) {
+      this.tables.clear();
+      for (const [col, tbl] of backup.entries()) {
+        this.tables.set(col, tbl);
+      }
+      throw err;
+    }
   }
 }

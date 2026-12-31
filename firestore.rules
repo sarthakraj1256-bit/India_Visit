@@ -94,6 +94,30 @@ service cloud.firestore {
       return hasRole(['content_editor', 'admin', 'super_admin']);
     }
 
+    function isContentReviewer() {
+      return hasRole(['content_reviewer']);
+    }
+
+    function isReadOnlyAdmin() {
+      return hasRole(['read_only_admin']);
+    }
+
+    function isCmsViewer() {
+      return hasRole(['content_editor', 'content_reviewer', 'read_only_admin', 'admin', 'super_admin']);
+    }
+
+    function isCmsReviewerOrAdmin() {
+      return hasRole(['content_reviewer', 'admin', 'super_admin']);
+    }
+
+    function isCmsAuditReader() {
+      return hasRole(['content_reviewer', 'read_only_admin', 'admin', 'super_admin']);
+    }
+
+    function isCmsAuthorOrAdmin() {
+      return hasRole(['content_editor', 'admin', 'super_admin']);
+    }
+
     function isOrgMember(orgId) {
       return isActiveUser()
         && (currentRole() in ['partner_owner', 'partner_staff'])
@@ -177,7 +201,7 @@ service cloud.firestore {
       return data.keys().hasAll(['uid', 'role', 'organisationId', 'assignedBy', 'updatedAt'])
         && data.keys().hasOnly(['uid', 'role', 'organisationId', 'assignedBy', 'updatedAt'])
         && data.uid is string && data.uid == uid
-        && data.role in ['traveller', 'partner_owner', 'partner_staff', 'support_agent', 'content_editor', 'admin', 'super_admin']
+        && data.role in ['traveller', 'partner_owner', 'partner_staff', 'support_agent', 'content_editor', 'content_reviewer', 'read_only_admin', 'admin', 'super_admin']
         && (data.organisationId == null || isValidId(data.organisationId))
         && isValidId(data.assignedBy) && data.assignedBy == request.auth.uid
         && data.updatedAt == request.time;
@@ -244,6 +268,60 @@ service cloud.firestore {
         && (!('defaultTravellerCount' in data) || (data.defaultTravellerCount is int && data.defaultTravellerCount >= 1 && data.defaultTravellerCount <= 20))
         && (!('savedDestinationIds' in data) || (data.savedDestinationIds is list && data.savedDestinationIds.size() <= 50))
         && (!('savedExperienceIds' in data) || (data.savedExperienceIds is list && data.savedExperienceIds.size() <= 50))
+        && data.updatedAt == request.time;
+    }
+
+    function isValidTravellerPreparationProfile(data, uid) {
+      return data.keys().hasAll([
+          'uid',
+          'nationalityCode',
+          'residenceCountryCode',
+          'preferredLanguage',
+          'purposeOfVisit',
+          'arrivalDate',
+          'departureDate',
+          'travellerCount',
+          'isFirstVisit',
+          'arrivalEntryPoint',
+          'intendedCities',
+          'consentAcceptedAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'nationalityCode',
+          'residenceCountryCode',
+          'preferredLanguage',
+          'purposeOfVisit',
+          'arrivalDate',
+          'departureDate',
+          'travellerCount',
+          'isFirstVisit',
+          'arrivalEntryPoint',
+          'intendedCities',
+          'arrangementsStatus',
+          'accessibilityNeeds',
+          'dietaryNeeds',
+          'preparationNotes',
+          'consentAcceptedAt',
+          'updatedAt'
+        ])
+        && data.uid is string && data.uid == uid
+        && data.nationalityCode is string && data.nationalityCode.matches('^[A-Z]{2}$')
+        && data.residenceCountryCode is string && data.residenceCountryCode.matches('^[A-Z]{2}$')
+        && data.preferredLanguage is string && data.preferredLanguage.size() >= 2 && data.preferredLanguage.size() <= 16
+        && data.purposeOfVisit in ['tourism', 'business', 'medical', 'conference', 'study', 'visiting_family', 'other']
+        && isValidIsoDate(data.arrivalDate)
+        && isValidIsoDate(data.departureDate)
+        && data.departureDate >= data.arrivalDate
+        && data.travellerCount is int && data.travellerCount >= 1 && data.travellerCount <= 20
+        && data.isFirstVisit is bool
+        && data.arrivalEntryPoint is string && data.arrivalEntryPoint.size() >= 2 && data.arrivalEntryPoint.size() <= 120
+        && data.intendedCities is list && data.intendedCities.size() <= 15
+        && (!('arrangementsStatus' in data) || data.arrangementsStatus in ['exploring', 'flights_booked', 'accommodation_booked', 'fully_planned'])
+        && (!('accessibilityNeeds' in data) || (data.accessibilityNeeds is string && data.accessibilityNeeds.size() <= 300))
+        && (!('dietaryNeeds' in data) || (data.dietaryNeeds is string && data.dietaryNeeds.size() <= 300))
+        && (!('preparationNotes' in data) || (data.preparationNotes is string && data.preparationNotes.size() <= 400))
         && data.updatedAt == request.time;
     }
 
@@ -359,12 +437,36 @@ service cloud.firestore {
 
     function isValidPublicGuideContent(data, requiredKey) {
       return data.keys().hasAll([requiredKey, 'title', 'summary', 'officialSourceUrl', 'status', 'updatedAt'])
-        && data.keys().hasOnly([requiredKey, 'title', 'summary', 'details', 'officialSourceUrl', 'status', 'updatedAt'])
+        && data.keys().hasOnly([
+          requiredKey,
+          'title',
+          'summary',
+          'details',
+          'officialSourceUrl',
+          'sourceName',
+          'lastReviewedDate',
+          'section',
+          'checklistItems',
+          'contactNumber',
+          'sortOrder',
+          'disclaimer',
+          'status',
+          'updatedBy',
+          'updatedAt'
+        ])
         && data[requiredKey] is string && data[requiredKey].size() >= 2 && data[requiredKey].size() <= 60
         && data.title is string && data.title.size() >= 3 && data.title.size() <= 140
         && data.summary is string && data.summary.size() >= 10 && data.summary.size() <= 600
         && (!('details' in data) || (data.details is string && data.details.size() <= 4000))
         && isValidHttpsUrl(data.officialSourceUrl)
+        && (!('sourceName' in data) || (data.sourceName is string && data.sourceName.size() >= 2 && data.sourceName.size() <= 120))
+        && (!('lastReviewedDate' in data) || isValidIsoDate(data.lastReviewedDate))
+        && (!('section' in data) || (data.section is string && data.section.size() >= 2 && data.section.size() <= 40))
+        && (!('checklistItems' in data) || (data.checklistItems is list && data.checklistItems.size() <= 25))
+        && (!('contactNumber' in data) || (data.contactNumber is string && data.contactNumber.size() >= 2 && data.contactNumber.size() <= 40))
+        && (!('sortOrder' in data) || (data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 999))
+        && (!('disclaimer' in data) || (data.disclaimer is string && data.disclaimer.size() <= 400))
+        && (!('updatedBy' in data) || (isValidId(data.updatedBy) && data.updatedBy == request.auth.uid))
         && data.status in ['draft', 'published', 'archived']
         && data.updatedAt == request.time;
     }
@@ -886,6 +988,288 @@ service cloud.firestore {
         && incoming().updatedAt == request.time;
       allow delete: if isValidId(shareId) && isVerified()
         && existing().ownerId == request.auth.uid;
+    }
+
+    // ---------------------------------------------------------------
+    // 14. Traveller Preparation Profiles (Non-Passport Intake, Owner-Only)
+    // ---------------------------------------------------------------
+    match /travellerPreparationProfiles/{uid} {
+      allow get: if isValidId(uid) && isSignedIn() && request.auth.uid == uid;
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) && isVerified() && request.auth.uid == uid
+        && isValidTravellerPreparationProfile(incoming(), uid)
+        && incoming().consentAcceptedAt == request.time;
+      allow update: if isValidId(uid) && isVerified() && request.auth.uid == uid
+        && isValidTravellerPreparationProfile(incoming(), uid)
+        && incoming().consentAcceptedAt == existing().consentAcceptedAt;
+      allow delete: if isValidId(uid) && isVerified() && request.auth.uid == uid;
+    }
+
+    // ---------------------------------------------------------------
+    // 15. Phase 3 Official Information Centre CMS Collections
+    // ---------------------------------------------------------------
+    function isValidCmsCategory(slug) {
+      return slug in [
+        'visa_overview',
+        'visa_categories',
+        'official_application_links',
+        'document_requirements',
+        'entry_and_exit',
+        'customs_information',
+        'currency_declaration',
+        'airport_arrival',
+        'travel_preparation',
+        'emergency_contacts',
+        'government_resources',
+        'traveller_announcements'
+      ];
+    }
+
+    function isValidInformationArticle(data) {
+      return data.keys().hasAll([
+          'title', 'slug', 'summary', 'content', 'category',
+          'officialSourceAuthority', 'officialSourceUrl', 'reviewFrequency',
+          'authorId', 'status', 'approvalStatus', 'version',
+          'requiresVerification', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'slug', 'summary', 'content', 'category',
+          'featuredImageUrl', 'language',
+          'travellerGroup', 'nationalityApplicability', 'residenceApplicability',
+          'travelPurposeApplicability',
+          'officialSourceAuthority', 'officialSourceTitle', 'officialSourceUrl',
+          'additionalReferenceUrls', 'sourceId', 'linkedSourceIds', 'sourceVerificationStatus',
+          'sourcePublicationDate', 'lastVerifiedDate', 'nextReviewDate',
+          'reviewFrequency', 'reviewPriority', 'authorId', 'lastModifiedByUid', 'reviewerId',
+          'assignedByUid', 'assignedAt',
+          'status', 'approvalStatus', 'approvedByUid', 'approvedAt',
+          'approvedVersion', 'approvedContentHash', 'approvalChecklist',
+          'rejectedByUid', 'rejectedAt', 'rejectionReason', 'requestedChanges',
+          'publishedByUid', 'lastReviewedAt', 'reviewStartedAt',
+          'internalNotes', 'changeExplanation',
+          'version', 'lockVersion', 'disclaimer', 'requiresVerification',
+          'submittedAt', 'createdAt', 'updatedAt', 'publishedAt',
+          'archivedAt', 'archivedByUid'
+        ])
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 160
+        && data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 120
+        && data.summary is string && data.summary.size() >= 10 && data.summary.size() <= 600
+        && data.content is string && data.content.size() >= 10 && data.content.size() <= 20000
+        && isValidCmsCategory(data.category)
+        && (!('featuredImageUrl' in data) || data.featuredImageUrl == null || isValidHttpsUrl(data.featuredImageUrl))
+        && (!('language' in data) || (data.language is string && data.language.size() >= 2 && data.language.size() <= 16))
+        && data.officialSourceAuthority is string && data.officialSourceAuthority.size() >= 2 && data.officialSourceAuthority.size() <= 140
+        && (!('officialSourceTitle' in data) || (data.officialSourceTitle is string && data.officialSourceTitle.size() >= 2 && data.officialSourceTitle.size() <= 160))
+        && isValidHttpsUrl(data.officialSourceUrl)
+        && (!('sourceVerificationStatus' in data) || data.sourceVerificationStatus in ['unverified', 'pending_verification', 'verified', 'needs_review', 'inaccessible', 'broken', 'archived'])
+        && data.reviewFrequency in ['monthly', 'quarterly', 'semi_annual', 'annual']
+        && (!('reviewPriority' in data) || data.reviewPriority in ['low', 'normal', 'high', 'urgent'])
+        && isValidId(data.authorId)
+        && (!('lastModifiedByUid' in data) || isValidId(data.lastModifiedByUid))
+        && (!('reviewerId' in data) || data.reviewerId == null || isValidId(data.reviewerId))
+        && (!('assignedByUid' in data) || data.assignedByUid == null || isValidId(data.assignedByUid))
+        && (!('approvedByUid' in data) || data.approvedByUid == null || isValidId(data.approvedByUid))
+        && (!('approvedVersion' in data) || data.approvedVersion == null || (data.approvedVersion is int && data.approvedVersion >= 1))
+        && (!('approvedContentHash' in data) || data.approvedContentHash == null || (data.approvedContentHash is string && data.approvedContentHash.size() == 64))
+        && (!('rejectedByUid' in data) || data.rejectedByUid == null || isValidId(data.rejectedByUid))
+        && (!('publishedByUid' in data) || data.publishedByUid == null || isValidId(data.publishedByUid))
+        && (!('archivedByUid' in data) || data.archivedByUid == null || isValidId(data.archivedByUid))
+        && (!('sourceId' in data) || data.sourceId == null || isValidId(data.sourceId))
+        && (!('linkedSourceIds' in data) || (data.linkedSourceIds is list && data.linkedSourceIds.size() <= 15))
+        && (!('nationalityApplicability' in data) || (data.nationalityApplicability is list && data.nationalityApplicability.size() <= 25))
+        && (!('residenceApplicability' in data) || (data.residenceApplicability is list && data.residenceApplicability.size() <= 25))
+        && (!('travelPurposeApplicability' in data) || (data.travelPurposeApplicability is list && data.travelPurposeApplicability.size() <= 15))
+        && (!('additionalReferenceUrls' in data) || (data.additionalReferenceUrls is list && data.additionalReferenceUrls.size() <= 10))
+        && (!('sourcePublicationDate' in data) || isValidIsoDate(data.sourcePublicationDate))
+        && (!('lastVerifiedDate' in data) || isValidIsoDate(data.lastVerifiedDate))
+        && (!('nextReviewDate' in data) || isValidIsoDate(data.nextReviewDate))
+        && (!('disclaimer' in data) || (data.disclaimer is string && data.disclaimer.size() <= 400))
+        && (!('internalNotes' in data) || (data.internalNotes is string && data.internalNotes.size() <= 2000))
+        && (!('changeExplanation' in data) || (data.changeExplanation is string && data.changeExplanation.size() <= 600))
+        && (!('rejectionReason' in data) || data.rejectionReason == null || (data.rejectionReason is string && data.rejectionReason.size() <= 1000))
+        && (!('requestedChanges' in data) || data.requestedChanges == null || (data.requestedChanges is string && data.requestedChanges.size() <= 2000))
+        && data.status in ['draft', 'submitted', 'under_review', 'approved', 'rejected', 'published', 'archived']
+        && data.approvalStatus in ['pending', 'approved', 'rejected']
+        && data.version is int && data.version >= 1
+        && (!('lockVersion' in data) || (data.lockVersion is int && data.lockVersion >= 1))
+        && data.requiresVerification is bool
+        && data.updatedAt == request.time;
+    }
+
+    match /informationArticles/{articleId} {
+      // Public sees ONLY published AND approved content
+      allow get: if isValidId(articleId) && (
+        (existing().status == 'published' && existing().approvalStatus == 'approved')
+        || isCmsViewer()
+      );
+      allow list: if (resource.data.status == 'published' && resource.data.approvalStatus == 'approved')
+        || isCmsViewer();
+      // Editors/admins create drafts only (never pre-approved, pre-verified, or published on create)
+      allow create: if isValidId(articleId) && isVerified() && isCmsAuthorOrAdmin()
+        && isValidInformationArticle(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().status == 'draft'
+        && incoming().approvalStatus == 'pending'
+        && (!('sourceVerificationStatus' in incoming()) || incoming().sourceVerificationStatus == 'unverified')
+        && incoming().version == 1
+        && (!('lockVersion' in incoming()) || incoming().lockVersion == 1)
+        && incoming().createdAt == request.time;
+      // Tiered updates: editors edit own drafts/rejected & submit; reviewers approve/reject others' only; admins publish approved
+      allow update: if isValidId(articleId) && isVerified()
+        && isValidInformationArticle(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && (
+          // Content Editor: own draft/rejected edits or submit for review (cannot approve, publish, or self-verify source)
+          (hasRole(['content_editor'])
+            && existing().authorId == request.auth.uid
+            && existing().status in ['draft', 'rejected']
+            && incoming().status in ['draft', 'submitted']
+            && incoming().approvalStatus == 'pending'
+            && (!('sourceVerificationStatus' in incoming()) || incoming().sourceVerificationStatus != 'verified'))
+          // Content Reviewer: cannot approve own submission
+          || (isContentReviewer()
+            && existing().authorId != request.auth.uid
+            && existing().status in ['submitted', 'under_review']
+            && incoming().reviewerId == request.auth.uid
+            && incoming().status in ['under_review', 'approved', 'rejected']
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'approvalStatus', 'reviewerId', 'rejectionReason', 'lastVerifiedDate', 'requiresVerification', 'sourceVerificationStatus', 'updatedAt']))
+          // Admin / Super Admin: full lifecycle including publishing approved content (cannot self-approve own draft unless another reviewer approved)
+          || (isAdmin()
+            && (
+              incoming().status != 'approved'
+              || existing().authorId != request.auth.uid
+              || existing().approvalStatus == 'approved'
+            )
+            && (
+              incoming().status != 'published'
+              || incoming().approvalStatus == 'approved'
+            ))
+        );
+      allow delete: if isValidId(articleId) && isVerified() && isSuperAdmin();
+    }
+
+    function isValidOfficialSource(data) {
+      return data.keys().hasAll([
+          'authorityName', 'resourceTitle', 'officialUrl', 'sourceDomain',
+          'isGovernmentDomain', 'category', 'description', 'verificationStatus',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'authorityName', 'resourceTitle', 'officialUrl', 'additionalReferenceUrls',
+          'sourceDomain', 'isGovernmentDomain', 'category', 'description',
+          'applicability', 'applicabilityTags', 'reviewFrequency',
+          'lastCheckedDate', 'lastSuccessfulCheck', 'lastFailedCheck',
+          'lastVerifiedDate', 'lastVerifiedAt', 'lastHttpStatus',
+          'lastRedirectUrl', 'lastCheckError', 'requiresManualInvestigation',
+          'manualCheckReason', 'nextVerificationDate', 'verificationStatus',
+          'assignedAdminUid', 'verifiedByUid', 'investigationNotes',
+          'archivedAt', 'archivedByUid', 'lockVersion', 'createdAt', 'updatedAt'
+        ])
+        && data.authorityName is string && data.authorityName.size() >= 2 && data.authorityName.size() <= 140
+        && data.resourceTitle is string && data.resourceTitle.size() >= 2 && data.resourceTitle.size() <= 160
+        && isValidHttpsUrl(data.officialUrl)
+        && (!('additionalReferenceUrls' in data) || (data.additionalReferenceUrls is list && data.additionalReferenceUrls.size() <= 10))
+        && data.sourceDomain is string && data.sourceDomain.size() >= 3 && data.sourceDomain.size() <= 120
+        && data.isGovernmentDomain is bool
+        && isValidCmsCategory(data.category)
+        && data.description is string && data.description.size() >= 5 && data.description.size() <= 1000
+        && (!('applicabilityTags' in data) || (data.applicabilityTags is list && data.applicabilityTags.size() <= 15))
+        && (!('reviewFrequency' in data) || data.reviewFrequency in ['monthly', 'quarterly', 'semi_annual', 'annual'])
+        && (!('nextVerificationDate' in data) || isValidIsoDate(data.nextVerificationDate))
+        && (!('lastVerifiedDate' in data) || isValidIsoDate(data.lastVerifiedDate))
+        && data.verificationStatus in ['unverified', 'pending_verification', 'verified', 'needs_review', 'inaccessible', 'broken', 'archived']
+        && (!('assignedAdminUid' in data) || data.assignedAdminUid == null || isValidId(data.assignedAdminUid))
+        && (!('verifiedByUid' in data) || data.verifiedByUid == null || isValidId(data.verifiedByUid))
+        && (!('archivedByUid' in data) || data.archivedByUid == null || isValidId(data.archivedByUid))
+        && (!('lockVersion' in data) || (data.lockVersion is int && data.lockVersion >= 1))
+        && data.updatedAt == request.time;
+    }
+
+    match /officialSources/{sourceId} {
+      allow get: if isValidId(sourceId) && (existing().verificationStatus == 'verified' || isCmsViewer());
+      allow list: if resource.data.verificationStatus == 'verified' || isCmsViewer();
+      // Always created as unverified (never pre-verified from .gov.in/.nic.in)
+      allow create: if isValidId(sourceId) && isVerified() && isCmsReviewerOrAdmin()
+        && isValidOfficialSource(incoming())
+        && incoming().verificationStatus == 'unverified'
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(sourceId) && isVerified() && isCmsReviewerOrAdmin()
+        && isValidOfficialSource(incoming())
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(sourceId) && isVerified() && isSuperAdmin();
+    }
+
+    function isValidInformationReview(data) {
+      return data.keys().hasAll([
+          'articleId', 'articleVersion', 'authorId', 'reviewerId',
+          'decision', 'comments', 'sourcesVerified', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'articleId', 'articleVersion', 'authorId', 'reviewerId',
+          'decision', 'comments', 'internalComments', 'requestedChanges',
+          'rejectionReason', 'previousStatus', 'newStatus',
+          'previousReviewerId', 'newReviewerId', 'checklist',
+          'sourcesVerified', 'lastVerifiedDateConfirmed', 'createdAt'
+        ])
+        && isValidId(data.articleId)
+        && data.articleVersion is int && data.articleVersion >= 1
+        && isValidId(data.authorId)
+        && isValidId(data.reviewerId) && data.reviewerId == request.auth.uid
+        && data.authorId != request.auth.uid // Reviewers cannot review/approve own content
+        && data.decision in ['comment', 'review_started', 'assigned', 'reassigned', 'changes_requested', 'approved', 'rejected', 'published', 'archived']
+        && data.comments is string && data.comments.size() >= 3 && data.comments.size() <= 2000
+        && (!('internalComments' in data) || (data.internalComments is string && data.internalComments.size() <= 2000))
+        && (!('requestedChanges' in data) || (data.requestedChanges is string && data.requestedChanges.size() <= 2000))
+        && (!('rejectionReason' in data) || (data.rejectionReason is string && data.rejectionReason.size() <= 1000))
+        && data.sourcesVerified is bool
+        && data.createdAt == request.time;
+    }
+
+    match /informationReviews/{reviewId} {
+      allow read: if isCmsViewer();
+      allow create: if isValidId(reviewId) && isVerified() && isCmsReviewerOrAdmin()
+        && isValidInformationReview(incoming());
+      allow update, delete: if false; // Immutable review records
+    }
+
+    match /informationVersions/{versionId} {
+      allow read: if isCmsViewer();
+      allow create, update, delete: if false; // Server-managed immutable version snapshots
+    }
+
+    match /informationAuditLogs/{logId} {
+      allow read: if isCmsAuditReader(); // Ordinary editors cannot read or tamper with audit logs
+      allow create, update, delete: if false; // Append-only server-written trail
+    }
+
+    function isValidContentCategory(data) {
+      return data.keys().hasAll(['slug', 'name', 'description', 'sortOrder', 'active', 'updatedAt'])
+        && data.keys().hasOnly(['slug', 'name', 'description', 'sortOrder', 'active', 'updatedByUid', 'updatedAt'])
+        && isValidCmsCategory(data.slug)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && data.description is string && data.description.size() >= 5 && data.description.size() <= 400
+        && data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 999
+        && data.active is bool
+        && (!('updatedByUid' in data) || (isValidId(data.updatedByUid) && data.updatedByUid == request.auth.uid))
+        && data.updatedAt == request.time;
+    }
+
+    match /contentCategories/{categoryId} {
+      allow read: if resource.data.active == true || isCmsViewer();
+      allow create, update: if isValidId(categoryId) && isVerified() && isAdmin()
+        && isValidContentCategory(incoming());
+      allow delete: if isValidId(categoryId) && isVerified() && isSuperAdmin();
+    }
+
+    match /informationMaintenanceTasks/{taskId} {
+      allow read: if isCmsViewer(); // Internal CMS maintenance tasks never exposed to travellers
+      allow create, update, delete: if false; // Server-managed transaction-safe lifecycle
+    }
+
+    match /informationLinkChecks/{checkId} {
+      allow read: if isCmsViewer(); // Internal monitoring diagnostics never exposed publicly
+      allow create, update, delete: if false; // Append-only server-written link check log
     }
   }
 }

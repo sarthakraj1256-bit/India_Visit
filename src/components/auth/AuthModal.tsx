@@ -7,11 +7,17 @@ type AuthTab = 'signin' | 'register' | 'reset';
 
 interface AuthModalProps {
   open: boolean;
+  initialTab?: AuthTab;
   onClose: () => void;
   onOpenPortal?: () => void;
 }
 
-export function AuthModal({ open, onClose, onOpenPortal }: AuthModalProps) {
+export function AuthModal({
+  open,
+  initialTab = 'signin',
+  onClose,
+  onOpenPortal,
+}: AuthModalProps) {
   const {
     user,
     accountStatus,
@@ -29,13 +35,20 @@ export function AuthModal({ open, onClose, onOpenPortal }: AuthModalProps) {
     signOut,
   } = useAuth();
 
-  const [tab, setTab] = useState<AuthTab>('signin');
+  const [tab, setTab] = useState<AuthTab>(initialTab);
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [deactivateOpen, setDeactivateOpen] = useState(false);
   const [deactivateReason, setDeactivateReason] = useState('');
   const [confirmDeactivate, setConfirmDeactivate] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setTab(initialTab);
+      clearMessages();
+    }
+  }, [open, initialTab, clearMessages]);
 
   useEffect(() => {
     if (!open) return;

@@ -12,6 +12,8 @@ import {
   User,
 } from 'lucide-react';
 import { useAuth } from '@/src/context/AuthContext';
+import { useNavigation } from '@/src/context/NavigationContext';
+import { SiteHeader } from '@/src/components/layout/SiteHeader';
 import { AuthModal } from '@/src/components/auth/AuthModal';
 import { SafeImage } from '@/src/components/ui/SafeImage';
 import {
@@ -44,8 +46,10 @@ import type {
 } from '@/src/components/portal/types';
 
 interface TravellerPortalProps {
+  initialSection?: PortalSectionId;
   onExitPortal: () => void;
   onOpenPlanner?: () => void;
+  onOpenInfoCenter?: () => void;
   onProfileChange?: (savedDestIds: string[], savedExpIds: string[]) => void;
 }
 
@@ -90,17 +94,32 @@ const EMPTY_SNAPSHOT: PortalSnapshot = {
 };
 
 export function TravellerPortal({
+  initialSection = 'overview',
   onExitPortal,
   onOpenPlanner,
+  onOpenInfoCenter,
   onProfileChange,
 }: TravellerPortalProps) {
   const { user, authReady } = useAuth();
-  const [section, setSection] = useState<PortalSectionId>('overview');
+  const { drawerOpen, toggleDrawer, hamburgerButtonRef, navigateHash } = useNavigation();
+  const [section, setSection] = useState<PortalSectionId>(initialSection);
   const [snapshot, setSnapshot] = useState<PortalSnapshot>(EMPTY_SNAPSHOT);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [openTripCreate, setOpenTripCreate] = useState(false);
+
+  useEffect(() => {
+    setSection(initialSection);
+  }, [initialSection]);
+
+  const changeSection = useCallback(
+    (next: PortalSectionId) => {
+      setSection(next);
+      navigateHash(next === 'overview' ? '#portal' : `#portal/${next}`);
+    },
+    [navigateHash]
+  );
 
   const refreshSnapshot = useCallback(async () => {
     if (!user) {
@@ -213,19 +232,7 @@ export function TravellerPortal({
   if (authReady && !user) {
     return (
       <div className="min-h-screen bg-cream text-ink flex flex-col">
-        <header className="h-14 border-b border-line bg-cream-light px-5 sm:px-8 flex items-center justify-between gap-4">
-          <button
-            type="button"
-            onClick={onExitPortal}
-            className="inline-flex items-center gap-2 text-sm font-medium text-burgundy hover:text-terracotta cursor-pointer min-h-[44px]"
-          >
-            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-            Explore India Visit
-          </button>
-          <span className="font-editorial text-xl font-semibold text-burgundy whitespace-nowrap">
-            India Visit
-          </span>
-        </header>
+        <SiteHeader variant="solid" subtitle="Traveller Portal" />
 
         <main className="flex-1 flex items-center justify-center p-5 sm:p-10">
           <div className="w-full max-w-4xl rounded-2xl bg-cream-light border border-line overflow-hidden grid grid-cols-1 md:grid-cols-12 items-stretch">
@@ -279,15 +286,46 @@ export function TravellerPortal({
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:w-[260px] lg:shrink-0 lg:sticky lg:top-0 lg:h-screen bg-cream-light border-r border-line flex-col justify-between p-5">
         <div className="space-y-6">
-          <div className="px-2">
+          <div className="px-2 flex items-start justify-between gap-2">
+            <div>
+              <button
+                type="button"
+                onClick={onExitPortal}
+                className="font-editorial text-2xl font-semibold text-burgundy tracking-tight cursor-pointer"
+              >
+                India Visit
+              </button>
+              <p className="text-xs text-ink-muted mt-0.5">Traveller Portal</p>
+            </div>
             <button
               type="button"
-              onClick={onExitPortal}
-              className="font-editorial text-2xl font-semibold text-burgundy tracking-tight cursor-pointer"
+              onClick={(e) => {
+                hamburgerButtonRef.current = e.currentTarget;
+                toggleDrawer();
+              }}
+              aria-label={drawerOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={drawerOpen}
+              aria-controls="india-visit-nav-drawer"
+              className="inline-flex shrink-0 items-center justify-center w-10 h-10 rounded-lg border border-line text-burgundy hover:bg-cream-warm transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta"
             >
-              India Visit
+              <span className="relative w-5 h-4 block" aria-hidden="true">
+                <span
+                  className={`absolute left-0 right-0 h-[2px] rounded-full bg-burgundy transition-all duration-300 ease-out motion-reduce:transition-none ${
+                    drawerOpen ? 'top-[7px] rotate-45' : 'top-0 rotate-0'
+                  }`}
+                />
+                <span
+                  className={`absolute left-0 right-0 top-[7px] h-[2px] rounded-full bg-burgundy transition-all duration-200 motion-reduce:transition-none ${
+                    drawerOpen ? 'opacity-0 scale-x-0' : 'opacity-100 scale-x-100'
+                  }`}
+                />
+                <span
+                  className={`absolute left-0 right-0 h-[2px] rounded-full bg-burgundy transition-all duration-300 ease-out motion-reduce:transition-none ${
+                    drawerOpen ? 'top-[7px] -rotate-45' : 'top-[14px] rotate-0'
+                  }`}
+                />
+              </span>
             </button>
-            <p className="text-xs text-ink-muted mt-0.5">Traveller Portal</p>
           </div>
 
           <nav aria-label="Portal sections" className="space-y-1">
@@ -299,7 +337,7 @@ export function TravellerPortal({
                   key={item.id}
                   type="button"
                   aria-current={active ? 'page' : undefined}
-                  onClick={() => setSection(item.id)}
+                  onClick={() => changeSection(item.id)}
                   className={`w-full min-h-[42px] flex items-center justify-between gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
                     active
                       ? 'bg-burgundy text-cream'
@@ -319,15 +357,46 @@ export function TravellerPortal({
           </nav>
         </div>
 
-        <div className="pt-4 border-t border-line space-y-2">
-          <button
-            type="button"
-            onClick={onExitPortal}
-            className="w-full min-h-[42px] flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-ink-muted hover:text-burgundy hover:bg-cream-warm transition-colors cursor-pointer"
+        <div className="pt-4 border-t border-line space-y-1">
+          {onOpenPlanner && (
+            <a
+              href="#planner"
+              onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                e.preventDefault();
+                onOpenPlanner();
+              }}
+              className="w-full min-h-[40px] flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-burgundy hover:bg-cream-warm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta"
+            >
+              <Compass className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Trip Planner</span>
+            </a>
+          )}
+          {onOpenInfoCenter && (
+            <a
+              href="#info-center"
+              onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                e.preventDefault();
+                onOpenInfoCenter();
+              }}
+              className="w-full min-h-[40px] flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-burgundy hover:bg-cream-warm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta"
+            >
+              <span>Visa &amp; Arrival Info Centre</span>
+            </a>
+          )}
+          <a
+            href="#top"
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+              e.preventDefault();
+              onExitPortal();
+            }}
+            className="w-full min-h-[40px] flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-ink-muted hover:text-burgundy hover:bg-cream-warm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta"
           >
-            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-            Return to Explore
-          </button>
+            <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Return to Explore</span>
+          </a>
         </div>
       </aside>
 
@@ -337,7 +406,7 @@ export function TravellerPortal({
           type="button"
           onClick={onExitPortal}
           aria-label="Back to India Visit"
-          className="min-h-[44px] min-w-[44px] -ml-2 inline-flex items-center justify-center rounded-lg text-burgundy cursor-pointer"
+          className="min-h-[44px] min-w-[44px] -ml-2 inline-flex items-center justify-center rounded-lg text-burgundy cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta"
         >
           <ArrowLeft className="w-5 h-5" aria-hidden="true" />
         </button>
@@ -347,9 +416,9 @@ export function TravellerPortal({
         <div className="flex items-center gap-0.5 shrink-0">
           <button
             type="button"
-            onClick={() => setSection('notifications')}
+            onClick={() => changeSection('notifications')}
             aria-label="Open notifications"
-            className="relative min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-ink cursor-pointer"
+            className="relative min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-ink cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta"
           >
             <Bell className="w-5 h-5" aria-hidden="true" />
             {unreadCount > 0 && (
@@ -360,11 +429,32 @@ export function TravellerPortal({
           </button>
           <button
             type="button"
-            onClick={() => setSection('settings')}
-            aria-label="Open account settings"
-            className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-ink cursor-pointer"
+            onClick={(e) => {
+              hamburgerButtonRef.current = e.currentTarget;
+              toggleDrawer();
+            }}
+            aria-label={drawerOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-expanded={drawerOpen}
+            aria-controls="india-visit-nav-drawer"
+            className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg border border-line text-burgundy hover:bg-cream-warm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta"
           >
-            <Settings className="w-5 h-5" aria-hidden="true" />
+            <span className="relative w-5 h-4 block" aria-hidden="true">
+              <span
+                className={`absolute left-0 right-0 h-[2px] rounded-full bg-burgundy transition-all duration-300 ease-out motion-reduce:transition-none ${
+                  drawerOpen ? 'top-[7px] rotate-45' : 'top-0 rotate-0'
+                }`}
+              />
+              <span
+                className={`absolute left-0 right-0 top-[7px] h-[2px] rounded-full bg-burgundy transition-all duration-200 motion-reduce:transition-none ${
+                  drawerOpen ? 'opacity-0 scale-x-0' : 'opacity-100 scale-x-100'
+                }`}
+              />
+              <span
+                className={`absolute left-0 right-0 h-[2px] rounded-full bg-burgundy transition-all duration-300 ease-out motion-reduce:transition-none ${
+                  drawerOpen ? 'top-[7px] -rotate-45' : 'top-[14px] rotate-0'
+                }`}
+              />
+            </span>
           </button>
         </div>
       </header>
@@ -392,7 +482,7 @@ export function TravellerPortal({
           <button
             type="button"
             aria-current={section === 'bookings' ? 'page' : undefined}
-            onClick={() => setSection('bookings')}
+            onClick={() => changeSection('bookings')}
             className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 border cursor-pointer ${
               section === 'bookings'
                 ? 'bg-burgundy text-cream border-burgundy'
@@ -404,7 +494,7 @@ export function TravellerPortal({
           <button
             type="button"
             aria-current={section === 'notifications' ? 'page' : undefined}
-            onClick={() => setSection('notifications')}
+            onClick={() => changeSection('notifications')}
             className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 border cursor-pointer ${
               section === 'notifications'
                 ? 'bg-burgundy text-cream border-burgundy'
@@ -416,7 +506,7 @@ export function TravellerPortal({
           <button
             type="button"
             aria-current={section === 'settings' ? 'page' : undefined}
-            onClick={() => setSection('settings')}
+            onClick={() => changeSection('settings')}
             className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 border cursor-pointer ${
               section === 'settings'
                 ? 'bg-burgundy text-cream border-burgundy'
@@ -450,11 +540,11 @@ export function TravellerPortal({
                   displayName={snapshot.account?.displayName ?? user?.displayName ?? 'Traveller'}
                   emailVerified={Boolean(user?.emailVerified)}
                   snapshot={snapshot}
-                  onNavigate={setSection}
+                  onNavigate={changeSection}
                   onOpenPlanner={onOpenPlanner}
                   onCreateTrip={() => {
                     setOpenTripCreate(true);
-                    setSection('trips');
+                    changeSection('trips');
                   }}
                 />
               )}
@@ -471,10 +561,10 @@ export function TravellerPortal({
                 <SavedSection
                   profile={snapshot.profile}
                   onToggleSaved={handleToggleSaved}
-                  onGoToProfile={() => setSection('profile')}
+                  onGoToProfile={() => changeSection('profile')}
                   onPlanTrip={() => {
                     setOpenTripCreate(true);
-                    setSection('trips');
+                    changeSection('trips');
                   }}
                 />
               )}
@@ -502,7 +592,7 @@ export function TravellerPortal({
                   trips={snapshot.trips}
                   emailVerified={Boolean(user?.emailVerified)}
                   onCancelBooking={handleCancelBooking}
-                  onNavigateSupport={() => setSection('support')}
+                  onNavigateSupport={() => changeSection('support')}
                 />
               )}
               {section === 'support' && (
@@ -545,7 +635,7 @@ export function TravellerPortal({
               key={tab.id}
               type="button"
               aria-current={active ? 'page' : undefined}
-              onClick={() => setSection(tab.id)}
+              onClick={() => changeSection(tab.id)}
               className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] cursor-pointer transition-colors ${
                 active ? 'text-burgundy font-semibold' : 'text-ink-muted'
               }`}

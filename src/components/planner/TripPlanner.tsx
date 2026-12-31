@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { APIProvider, useMapsLibrary } from '@vis.gl/react-google-maps';
 import {
   ArrowDown,
-  ArrowLeft,
   ArrowUp,
   Calendar,
   Compass,
@@ -23,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '@/src/context/AuthContext';
+import { SiteHeader } from '@/src/components/layout/SiteHeader';
 import { AuthModal } from '@/src/components/auth/AuthModal';
 import { TripPlannerMap } from '@/src/components/planner/TripPlannerMap';
 import { ShareItineraryModal } from '@/src/components/planner/ShareItineraryModal';
@@ -651,79 +651,64 @@ function TripPlannerInner({ onExit, onOpenPortal }: TripPlannerProps) {
 
   return (
     <div className="min-h-screen bg-cream text-ink flex flex-col">
-      {/* Top Planner Header */}
-      <header className="sticky top-0 z-30 h-16 bg-cream-light/95 backdrop-blur-md border-b border-line px-3 sm:px-6 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-          <button
-            type="button"
-            onClick={onExit}
-            aria-label="Back to India Visit"
-            className="min-h-[44px] px-2.5 inline-flex items-center gap-1.5 rounded-lg text-sm font-medium text-burgundy hover:bg-cream-warm cursor-pointer shrink-0"
-          >
-            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-            <span className="hidden md:inline">Explore</span>
-          </button>
-          <div className="min-w-0">
-            <h1 className="font-editorial text-lg sm:text-xl font-semibold text-burgundy truncate">
-              Trip Planner
-            </h1>
-            <p className="hidden sm:block text-[11px] text-ink-muted truncate">
-              {title} · {days.length} {days.length === 1 ? 'day' : 'days'}
-            </p>
+      {/* Unified Top Header with Trip Planner Controls */}
+      <SiteHeader
+        variant="solid"
+        subtitle={`${title} · ${days.length} ${days.length === 1 ? 'day' : 'days'}`}
+        rightSlot={
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={handleOpenSavedPlans}
+              aria-label="Open saved plans"
+              className="min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-lg border border-line bg-white text-xs font-medium text-ink hover:bg-cream-warm inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <FolderOpen className="w-3.5 h-3.5 text-burgundy" aria-hidden="true" />
+              <span className="hidden xl:inline">Saved</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void persistCurrentPlan()}
+              disabled={saving}
+              className="min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-lg bg-burgundy text-cream text-xs font-medium hover:bg-burgundy-deep inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+            >
+              {saving ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+              ) : (
+                <Save className="w-3.5 h-3.5" aria-hidden="true" />
+              )}
+              <span className="hidden sm:inline">{planId ? 'Save' : 'Save'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (!user) {
+                  setAuthModalOpen(true);
+                  return;
+                }
+                setShareModalOpen(true);
+              }}
+              aria-label="Share itinerary"
+              className="min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-lg border border-burgundy/30 text-burgundy text-xs font-medium hover:bg-cream-warm inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
+              <span className="hidden xl:inline">Share</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleExportPdf}
+              aria-label="Export itinerary as PDF"
+              className="min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-lg border border-line bg-white text-ink text-xs font-medium hover:bg-cream-warm inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5 text-terracotta" aria-hidden="true" />
+              <span className="hidden xl:inline">PDF</span>
+            </button>
           </div>
-        </div>
-
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={handleOpenSavedPlans}
-            className="min-h-[40px] px-3 py-2 rounded-lg border border-line bg-white text-xs font-medium text-ink hover:bg-cream-warm inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            <FolderOpen className="w-3.5 h-3.5 text-burgundy" aria-hidden="true" />
-            <span className="hidden lg:inline">Saved</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => void persistCurrentPlan()}
-            disabled={saving}
-            className="min-h-[40px] px-3 py-2 rounded-lg bg-burgundy text-cream text-xs font-medium hover:bg-burgundy-deep inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
-          >
-            {saving ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-            ) : (
-              <Save className="w-3.5 h-3.5" aria-hidden="true" />
-            )}
-            <span className="hidden sm:inline">{planId ? 'Save' : 'Save Plan'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              if (!user) {
-                setAuthModalOpen(true);
-                return;
-              }
-              setShareModalOpen(true);
-            }}
-            aria-label="Share itinerary"
-            className="min-h-[40px] px-3 py-2 rounded-lg border border-burgundy/30 text-burgundy text-xs font-medium hover:bg-cream-warm inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
-            <span className="hidden md:inline">Share</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleExportPdf}
-            aria-label="Export itinerary as PDF"
-            className="min-h-[40px] px-3 py-2 rounded-lg border border-line bg-white text-ink text-xs font-medium hover:bg-cream-warm inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            <Download className="w-3.5 h-3.5 text-terracotta" aria-hidden="true" />
-            <span className="hidden md:inline">PDF</span>
-          </button>
-        </div>
-      </header>
+        }
+      />
 
       {/* Inline Toast */}
       {toast && (

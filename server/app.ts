@@ -30,6 +30,9 @@ import { createSupportRouter } from './modules/support/router';
 import { createNotificationsRouter } from './modules/notifications/router';
 import { createConciergeRouter } from './modules/concierge/router';
 import { createAdminRouter } from './modules/admin/router';
+import { createInfoCmsRouter, createPublicInfoCmsRouter } from './modules/infoCms/router';
+import { createSchedulerTriggerHandler } from './modules/infoCms/maintenanceRouter';
+import { checkOfficialSourceUrl } from './modules/infoCms/urlHealthCheck';
 import { createAuditRouter } from './modules/audit/router';
 import { sendSuccess } from './utils/sanitize';
 
@@ -157,6 +160,7 @@ export function createApiApp(deps: AppDependencies): Express {
   api.use('/destinations', appCheck, createDestinationsRouter(store, auditService, requireAuth));
   api.use('/providers', appCheck, createProvidersRouter(store, requireAuth));
   api.use('/experiences', appCheck, createExperiencesRouter(store, auditService, requireAuth));
+  api.use('/information-centre', appCheck, createPublicInfoCmsRouter(store));
 
   // Protected modules (App Check + Verified Firebase ID token mandatory)
   api.use(
@@ -188,6 +192,24 @@ export function createApiApp(deps: AppDependencies): Express {
     appCheck,
     requireAuth,
     createConciergeRouter(aiAdapter, limiters.concierge)
+  );
+  api.post(
+    '/admin/information-centre/scheduler/trigger',
+    appCheck,
+    limiters.admin,
+    createSchedulerTriggerHandler(store, auditService, {
+      runUrlHealthCheck: (url) => checkOfficialSourceUrl(url),
+      schedulerSecret: env.CMS_SCHEDULER_SECRET,
+    })
+  );
+  api.use(
+    '/admin/information-centre',
+    appCheck,
+    limiters.admin,
+    requireAuth,
+    createInfoCmsRouter(store, auditService, {
+      schedulerSecret: env.CMS_SCHEDULER_SECRET,
+    })
   );
   api.use('/admin', appCheck, limiters.admin, requireAuth, createAdminRouter(store, auditService));
   api.use('/audit', appCheck, limiters.admin, requireAuth, createAuditRouter(auditService));

@@ -5,404 +5,2584 @@
       "description": "Compact account metadata and status (no trip histories embedded).",
       "type": "object",
       "properties": {
-        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
-        "displayName": { "type": "string", "minLength": 2, "maxLength": 80 },
-        "preferredLanguage": { "type": "string", "maxLength": 16 },
-        "role": { "type": "string", "enum": ["traveller", "partner_owner", "partner_staff", "support_agent", "content_editor", "admin", "super_admin"] },
-        "organisationId": { "type": "string", "maxLength": 128 },
-        "status": { "type": "string", "enum": ["active", "deactivated", "suspended"] },
-        "deactivatedAt": { "type": "string", "format": "date-time" },
-        "deactivationReason": { "type": "string", "maxLength": 200 },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "traveller",
+            "partner_owner",
+            "partner_staff",
+            "support_agent",
+            "content_editor",
+            "admin",
+            "super_admin"
+          ]
+        },
+        "organisationId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "active",
+            "deactivated",
+            "suspended"
+          ]
+        },
+        "deactivatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "deactivationReason": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["uid", "displayName", "role", "status", "createdAt", "updatedAt"]
+      "required": [
+        "uid",
+        "displayName",
+        "role",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
     },
     "UserRole": {
       "title": "UserRole",
       "description": "Separated authoritative RBAC assignment managed by super_admin or trusted backend.",
       "type": "object",
       "properties": {
-        "uid": { "type": "string", "maxLength": 128 },
-        "role": { "type": "string", "enum": ["traveller", "partner_owner", "partner_staff", "support_agent", "content_editor", "admin", "super_admin"] },
-        "organisationId": { "type": "string", "maxLength": 128 },
-        "assignedBy": { "type": "string", "maxLength": 128 },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "uid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "traveller",
+            "partner_owner",
+            "partner_staff",
+            "support_agent",
+            "content_editor",
+            "admin",
+            "super_admin"
+          ]
+        },
+        "organisationId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "assignedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["uid", "role", "organisationId", "assignedBy", "updatedAt"]
+      "required": [
+        "uid",
+        "role",
+        "organisationId",
+        "assignedBy",
+        "updatedAt"
+      ]
     },
     "TravellerProfile": {
       "title": "TravellerProfile",
       "description": "Isolated PII document with strict nested emergencyContact schema.",
       "type": "object",
       "properties": {
-        "uid": { "type": "string", "maxLength": 128 },
-        "nationalityCode": { "type": "string", "pattern": "^[A-Z]{2}$" },
-        "passportCountryCode": { "type": "string", "pattern": "^[A-Z]{2}$" },
-        "phone": { "type": "string", "pattern": "^\\+[1-9]\\d{6,14}$" },
+        "uid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "nationalityCode": {
+          "type": "string",
+          "pattern": "^[A-Z]{2}$"
+        },
+        "passportCountryCode": {
+          "type": "string",
+          "pattern": "^[A-Z]{2}$"
+        },
+        "phone": {
+          "type": "string",
+          "pattern": "^\\+[1-9]\\d{6,14}$"
+        },
         "emergencyContact": {
           "type": "object",
           "properties": {
-            "name": { "type": "string", "minLength": 2, "maxLength": 80 },
-            "relation": { "type": "string", "minLength": 2, "maxLength": 40 },
-            "phone": { "type": "string", "pattern": "^\\+[1-9]\\d{6,14}$" }
+            "name": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 80
+            },
+            "relation": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 40
+            },
+            "phone": {
+              "type": "string",
+              "pattern": "^\\+[1-9]\\d{6,14}$"
+            }
           },
-          "required": ["name", "relation", "phone"]
+          "required": [
+            "name",
+            "relation",
+            "phone"
+          ]
         },
-        "dietaryNotes": { "type": "string", "maxLength": 300 },
-        "accessibilityNotes": { "type": "string", "maxLength": 300 },
+        "dietaryNotes": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "accessibilityNotes": {
+          "type": "string",
+          "maxLength": 300
+        },
         "travelPreferences": {
           "type": "object",
           "properties": {
-            "pace": { "type": "string", "enum": ["relaxed", "balanced", "active"] },
-            "budgetTier": { "type": "string", "enum": ["boutique", "luxury", "ultra_luxury"] },
-            "interests": { "type": "array" },
-            "preferredMonths": { "type": "array" }
+            "pace": {
+              "type": "string",
+              "enum": [
+                "relaxed",
+                "balanced",
+                "active"
+              ]
+            },
+            "budgetTier": {
+              "type": "string",
+              "enum": [
+                "boutique",
+                "luxury",
+                "ultra_luxury"
+              ]
+            },
+            "interests": {
+              "type": "array"
+            },
+            "preferredMonths": {
+              "type": "array"
+            }
           }
         },
-        "plannedTravelStart": { "type": "string", "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$" },
-        "plannedTravelEnd": { "type": "string", "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$" },
-        "defaultTravellerCount": { "type": "integer", "minimum": 1, "maximum": 20 },
-        "savedDestinationIds": { "type": "array" },
-        "savedExperienceIds": { "type": "array" },
-        "consentAcceptedAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "plannedTravelStart": {
+          "type": "string",
+          "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+        },
+        "plannedTravelEnd": {
+          "type": "string",
+          "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+        },
+        "defaultTravellerCount": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "savedDestinationIds": {
+          "type": "array"
+        },
+        "savedExperienceIds": {
+          "type": "array"
+        },
+        "consentAcceptedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["uid", "nationalityCode", "consentAcceptedAt", "updatedAt"]
+      "required": [
+        "uid",
+        "nationalityCode",
+        "consentAcceptedAt",
+        "updatedAt"
+      ]
     },
     "ConsentRecord": {
       "title": "ConsentRecord",
       "description": "Immutable append-only privacy, terms, and deactivation consent ledger.",
       "type": "object",
       "properties": {
-        "ownerId": { "type": "string", "maxLength": 128 },
-        "consentType": { "type": "string", "enum": ["privacy", "terms", "marketing", "pii_processing", "deactivation"] },
-        "version": { "type": "string", "maxLength": 24 },
-        "granted": { "type": "boolean" },
-        "recordedAt": { "type": "string", "format": "date-time" }
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "consentType": {
+          "type": "string",
+          "enum": [
+            "privacy",
+            "terms",
+            "marketing",
+            "pii_processing",
+            "deactivation"
+          ]
+        },
+        "version": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "granted": {
+          "type": "boolean"
+        },
+        "recordedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["ownerId", "consentType", "version", "granted", "recordedAt"]
+      "required": [
+        "ownerId",
+        "consentType",
+        "version",
+        "granted",
+        "recordedAt"
+      ]
     },
     "Organisation": {
       "title": "Organisation",
       "description": "Partner organisation record referenced by members, providers, and bookings.",
       "type": "object",
       "properties": {
-        "ownerUid": { "type": "string", "maxLength": 128 },
-        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
-        "region": { "type": "string", "minLength": 2, "maxLength": 80 },
-        "category": { "type": "string", "enum": ["hospitality", "guide", "transport", "craft", "wellness"] },
-        "status": { "type": "string", "enum": ["pending", "active", "suspended"] },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "region": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "hospitality",
+            "guide",
+            "transport",
+            "craft",
+            "wellness"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "active",
+            "suspended"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["ownerUid", "name", "region", "category", "status", "createdAt", "updatedAt"]
+      "required": [
+        "ownerUid",
+        "name",
+        "region",
+        "category",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
     },
     "OrganisationMember": {
       "title": "OrganisationMember",
       "description": "Server-managed membership reference linking users to organisations.",
       "type": "object",
       "properties": {
-        "organisationId": { "type": "string", "maxLength": 128 },
-        "userId": { "type": "string", "maxLength": 128 },
-        "role": { "type": "string", "enum": ["partner_owner", "partner_staff"] },
-        "status": { "type": "string", "enum": ["active", "revoked"] },
-        "invitedBy": { "type": "string", "maxLength": 128 }
+        "organisationId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "partner_owner",
+            "partner_staff"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "active",
+            "revoked"
+          ]
+        },
+        "invitedBy": {
+          "type": "string",
+          "maxLength": 128
+        }
       },
-      "required": ["organisationId", "userId", "role", "status", "invitedBy"]
+      "required": [
+        "organisationId",
+        "userId",
+        "role",
+        "status",
+        "invitedBy"
+      ]
     },
     "Destination": {
       "title": "Destination",
       "description": "Public editorial destination catalog entry.",
       "type": "object",
       "properties": {
-        "slug": { "type": "string", "maxLength": 80 },
-        "name": { "type": "string", "maxLength": 120 },
-        "state": { "type": "string", "maxLength": 80 },
-        "status": { "type": "string", "enum": ["draft", "review", "published", "archived"] },
-        "summary": { "type": "string", "maxLength": 400 },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "slug": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "state": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "draft",
+            "review",
+            "published",
+            "archived"
+          ]
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["slug", "name", "state", "status", "summary", "updatedAt"]
+      "required": [
+        "slug",
+        "name",
+        "state",
+        "status",
+        "summary",
+        "updatedAt"
+      ]
     },
     "Experience": {
       "title": "Experience",
       "description": "Curated experience linked to providerId and destinationId.",
       "type": "object",
       "properties": {
-        "providerId": { "type": "string", "maxLength": 128 },
-        "destinationId": { "type": "string", "maxLength": 128 },
-        "title": { "type": "string", "minLength": 3, "maxLength": 120 },
-        "category": { "type": "string", "enum": ["heritage", "culinary", "wellness", "craft", "nature", "spiritual"] },
-        "durationMinutes": { "type": "integer" },
-        "priceHintUsd": { "type": "number" },
-        "description": { "type": "string", "maxLength": 2000 },
-        "status": { "type": "string", "enum": ["draft", "pending_review", "published", "suspended"] },
-        "createdBy": { "type": "string", "maxLength": 128 },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "providerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "destinationId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "heritage",
+            "culinary",
+            "wellness",
+            "craft",
+            "nature",
+            "spiritual"
+          ]
+        },
+        "durationMinutes": {
+          "type": "integer"
+        },
+        "priceHintUsd": {
+          "type": "number"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "draft",
+            "pending_review",
+            "published",
+            "suspended"
+          ]
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["providerId", "destinationId", "title", "category", "durationMinutes", "priceHintUsd", "description", "status", "createdBy", "createdAt", "updatedAt"]
+      "required": [
+        "providerId",
+        "destinationId",
+        "title",
+        "category",
+        "durationMinutes",
+        "priceHintUsd",
+        "description",
+        "status",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
     },
     "Provider": {
       "title": "Provider",
       "description": "Partner provider submission and private contact record.",
       "type": "object",
       "properties": {
-        "ownerUid": { "type": "string", "maxLength": 128 },
-        "name": { "type": "string", "maxLength": 120 },
-        "region": { "type": "string", "maxLength": 80 },
-        "category": { "type": "string", "enum": ["hospitality", "guide", "transport", "craft", "wellness"] },
-        "description": { "type": "string", "maxLength": 1200 },
-        "contactEmail": { "type": "string", "format": "email", "maxLength": 254 },
-        "verificationStatus": { "type": "string", "enum": ["pending", "approved", "rejected", "suspended"] },
-        "verificationReason": { "type": "string", "maxLength": 300 },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "region": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "hospitality",
+            "guide",
+            "transport",
+            "craft",
+            "wellness"
+          ]
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "contactEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "verificationStatus": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "approved",
+            "rejected",
+            "suspended"
+          ]
+        },
+        "verificationReason": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["ownerUid", "name", "region", "category", "description", "contactEmail", "verificationStatus", "createdAt", "updatedAt"]
+      "required": [
+        "ownerUid",
+        "name",
+        "region",
+        "category",
+        "description",
+        "contactEmail",
+        "verificationStatus",
+        "createdAt",
+        "updatedAt"
+      ]
     },
     "ProviderVerification": {
       "title": "ProviderVerification",
       "description": "Immutable admin review log for provider verification decisions.",
       "type": "object",
       "properties": {
-        "providerId": { "type": "string", "maxLength": 128 },
-        "reviewerUid": { "type": "string", "maxLength": 128 },
-        "decision": { "type": "string", "enum": ["approved", "rejected", "suspended", "needs_info"] },
-        "reason": { "type": "string", "maxLength": 500 },
-        "verifiedAt": { "type": "string", "format": "date-time" }
+        "providerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "reviewerUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "decision": {
+          "type": "string",
+          "enum": [
+            "approved",
+            "rejected",
+            "suspended",
+            "needs_info"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "verifiedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["providerId", "reviewerUid", "decision", "reason", "verifiedAt"]
+      "required": [
+        "providerId",
+        "reviewerUid",
+        "decision",
+        "reason",
+        "verifiedAt"
+      ]
     },
     "Trip": {
       "title": "Trip",
       "description": "Traveller-owned journey record (separate from user document).",
       "type": "object",
       "properties": {
-        "ownerId": { "type": "string", "maxLength": 128 },
-        "title": { "type": "string", "maxLength": 120 },
-        "startDate": { "type": "string", "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$" },
-        "endDate": { "type": "string", "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$" },
-        "travellerCount": { "type": "integer" },
-        "pace": { "type": "string", "enum": ["relaxed", "balanced", "active"] },
-        "budgetTier": { "type": "string", "enum": ["boutique", "luxury", "ultra_luxury"] },
-        "status": { "type": "string", "enum": ["draft", "planning", "confirmed", "in_progress", "completed", "cancelled"] },
-        "notes": { "type": "string", "maxLength": 1000 },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "startDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+        },
+        "endDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+        },
+        "travellerCount": {
+          "type": "integer"
+        },
+        "pace": {
+          "type": "string",
+          "enum": [
+            "relaxed",
+            "balanced",
+            "active"
+          ]
+        },
+        "budgetTier": {
+          "type": "string",
+          "enum": [
+            "boutique",
+            "luxury",
+            "ultra_luxury"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "draft",
+            "planning",
+            "confirmed",
+            "in_progress",
+            "completed",
+            "cancelled"
+          ]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["ownerId", "title", "startDate", "endDate", "travellerCount", "status", "createdAt", "updatedAt"]
+      "required": [
+        "ownerId",
+        "title",
+        "startDate",
+        "endDate",
+        "travellerCount",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
     },
     "Itinerary": {
       "title": "Itinerary",
       "description": "Compact day plan linked by reference to tripId and ownerId.",
       "type": "object",
       "properties": {
-        "tripId": { "type": "string", "maxLength": 128 },
-        "ownerId": { "type": "string", "maxLength": 128 },
-        "title": { "type": "string", "maxLength": 120 },
-        "summary": { "type": "string", "maxLength": 600 },
-        "dayCount": { "type": "integer" },
-        "days": { "type": "array" },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "tripId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "dayCount": {
+          "type": "integer"
+        },
+        "days": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["tripId", "ownerId", "title", "days", "createdAt", "updatedAt"]
+      "required": [
+        "tripId",
+        "ownerId",
+        "title",
+        "days",
+        "createdAt",
+        "updatedAt"
+      ]
     },
     "BookingRequest": {
       "title": "BookingRequest",
       "description": "Traveller booking request referencing tripId, experienceId, and providerId.",
       "type": "object",
       "properties": {
-        "travellerId": { "type": "string", "maxLength": 128 },
-        "tripId": { "type": "string", "maxLength": 128 },
-        "experienceId": { "type": "string", "maxLength": 128 },
-        "providerId": { "type": "string", "maxLength": 128 },
-        "preferredDate": { "type": "string" },
-        "guestCount": { "type": "integer" },
-        "status": { "type": "string", "enum": ["requested", "reviewing", "confirmed", "declined", "cancelled", "completed"] },
-        "idempotencyKey": { "type": "string", "maxLength": 128 }
+        "travellerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "tripId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "experienceId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "providerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "preferredDate": {
+          "type": "string"
+        },
+        "guestCount": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "requested",
+            "reviewing",
+            "confirmed",
+            "declined",
+            "cancelled",
+            "completed"
+          ]
+        },
+        "idempotencyKey": {
+          "type": "string",
+          "maxLength": 128
+        }
       },
-      "required": ["travellerId", "tripId", "experienceId", "providerId", "preferredDate", "guestCount", "status", "idempotencyKey"]
+      "required": [
+        "travellerId",
+        "tripId",
+        "experienceId",
+        "providerId",
+        "preferredDate",
+        "guestCount",
+        "status",
+        "idempotencyKey"
+      ]
     },
     "BookingEvent": {
       "title": "BookingEvent",
       "description": "Immutable server-written booking lifecycle event referencing bookingId.",
       "type": "object",
       "properties": {
-        "bookingId": { "type": "string", "maxLength": 128 },
-        "travellerId": { "type": "string", "maxLength": 128 },
-        "providerId": { "type": "string", "maxLength": 128 },
-        "actorUid": { "type": "string", "maxLength": 128 },
-        "fromStatus": { "type": "string" },
-        "toStatus": { "type": "string" },
-        "note": { "type": "string", "maxLength": 400 },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "bookingId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "travellerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "providerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "actorUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "fromStatus": {
+          "type": "string"
+        },
+        "toStatus": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["bookingId", "travellerId", "providerId", "actorUid", "fromStatus", "toStatus", "createdAt"]
+      "required": [
+        "bookingId",
+        "travellerId",
+        "providerId",
+        "actorUid",
+        "fromStatus",
+        "toStatus",
+        "createdAt"
+      ]
     },
     "VisaContent": {
       "title": "VisaContent",
-      "description": "Public visa preparation guidance with official source URL.",
+      "description": "Public visa preparation guidance with official source URL and review date.",
       "type": "object",
       "properties": {
-        "countryCode": { "type": "string", "maxLength": 60 },
-        "title": { "type": "string", "maxLength": 140 },
-        "summary": { "type": "string", "maxLength": 600 },
-        "details": { "type": "string", "maxLength": 4000 },
-        "officialSourceUrl": { "type": "string", "format": "uri", "maxLength": 512 },
-        "status": { "type": "string", "enum": ["draft", "published", "archived"] },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "countryCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 140
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 600
+        },
+        "details": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "officialSourceUrl": {
+          "type": "string",
+          "format": "uri",
+          "maxLength": 512,
+          "pattern": "^https://[^\\s]+$"
+        },
+        "sourceName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "lastReviewedDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+        },
+        "section": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "checklistItems": {
+          "type": "array"
+        },
+        "contactNumber": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "sortOrder": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 999
+        },
+        "disclaimer": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "draft",
+            "published",
+            "archived"
+          ]
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["countryCode", "title", "summary", "officialSourceUrl", "status", "updatedAt"]
+      "required": [
+        "countryCode",
+        "title",
+        "summary",
+        "officialSourceUrl",
+        "status",
+        "updatedAt"
+      ]
     },
     "CustomsContent": {
       "title": "CustomsContent",
-      "description": "Public customs and arrival allowance guidance with official source URL.",
+      "description": "Public customs, currency, arrival, preparation, and emergency guidance with official source URL.",
       "type": "object",
       "properties": {
-        "category": { "type": "string", "maxLength": 60 },
-        "title": { "type": "string", "maxLength": 140 },
-        "summary": { "type": "string", "maxLength": 600 },
-        "details": { "type": "string", "maxLength": 4000 },
-        "officialSourceUrl": { "type": "string", "format": "uri", "maxLength": 512 },
-        "status": { "type": "string", "enum": ["draft", "published", "archived"] },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "category": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 140
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 600
+        },
+        "details": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "officialSourceUrl": {
+          "type": "string",
+          "format": "uri",
+          "maxLength": 512,
+          "pattern": "^https://[^\\s]+$"
+        },
+        "sourceName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "lastReviewedDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+        },
+        "section": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "checklistItems": {
+          "type": "array"
+        },
+        "contactNumber": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "sortOrder": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 999
+        },
+        "disclaimer": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "draft",
+            "published",
+            "archived"
+          ]
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["category", "title", "summary", "officialSourceUrl", "status", "updatedAt"]
+      "required": [
+        "category",
+        "title",
+        "summary",
+        "officialSourceUrl",
+        "status",
+        "updatedAt"
+      ]
     },
     "SupportTicket": {
       "title": "SupportTicket",
       "description": "Traveller support ticket with controlled owner/agent transitions.",
       "type": "object",
       "properties": {
-        "ownerId": { "type": "string", "maxLength": 128 },
-        "subject": { "type": "string", "maxLength": 140 },
-        "category": { "type": "string", "enum": ["planning", "booking", "safety", "account", "technical"] },
-        "priority": { "type": "string", "enum": ["low", "normal", "high", "urgent"] },
-        "status": { "type": "string", "enum": ["open", "in_progress", "waiting_user", "resolved", "closed"] },
-        "assignedAgentUid": { "type": "string", "maxLength": 128 },
-        "messages": { "type": "array" },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "subject": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "planning",
+            "booking",
+            "safety",
+            "account",
+            "technical"
+          ]
+        },
+        "priority": {
+          "type": "string",
+          "enum": [
+            "low",
+            "normal",
+            "high",
+            "urgent"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "open",
+            "in_progress",
+            "waiting_user",
+            "resolved",
+            "closed"
+          ]
+        },
+        "assignedAgentUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "messages": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["ownerId", "subject", "category", "priority", "status", "assignedAgentUid", "messages", "createdAt", "updatedAt"]
+      "required": [
+        "ownerId",
+        "subject",
+        "category",
+        "priority",
+        "status",
+        "assignedAgentUid",
+        "messages",
+        "createdAt",
+        "updatedAt"
+      ]
     },
     "Notification": {
       "title": "Notification",
       "description": "Server-generated recipient-scoped notification.",
       "type": "object",
       "properties": {
-        "recipientUid": { "type": "string", "maxLength": 128 },
-        "title": { "type": "string", "maxLength": 120 },
-        "body": { "type": "string", "maxLength": 600 },
-        "category": { "type": "string", "enum": ["booking", "support", "trip", "system", "security"] },
-        "read": { "type": "boolean" },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "recipientUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "body": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "booking",
+            "support",
+            "trip",
+            "system",
+            "security"
+          ]
+        },
+        "read": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["recipientUid", "title", "body", "category", "read", "createdAt"]
+      "required": [
+        "recipientUid",
+        "title",
+        "body",
+        "category",
+        "read",
+        "createdAt"
+      ]
     },
     "AuditLog": {
       "title": "AuditLog",
       "description": "Immutable append-only audit trail entry.",
       "type": "object",
       "properties": {
-        "actorUid": { "type": "string", "maxLength": 128 },
-        "actorRole": { "type": "string", "maxLength": 32 },
-        "action": { "type": "string", "maxLength": 80 },
-        "resourceType": { "type": "string", "maxLength": 40 },
-        "resourceId": { "type": "string", "maxLength": 128 },
-        "outcome": { "type": "string", "enum": ["success", "denied", "failure"] }
+        "actorUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "actorRole": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "action": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "resourceType": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "resourceId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "outcome": {
+          "type": "string",
+          "enum": [
+            "success",
+            "denied",
+            "failure"
+          ]
+        }
       },
-      "required": ["actorUid", "actorRole", "action", "resourceType", "resourceId", "outcome"]
+      "required": [
+        "actorUid",
+        "actorRole",
+        "action",
+        "resourceType",
+        "resourceId",
+        "outcome"
+      ]
     },
     "IntegrationConfig": {
       "title": "IntegrationConfig",
       "description": "Strictly non-secret integration toggles managed by super_admin.",
       "type": "object",
       "properties": {
-        "provider": { "type": "string", "maxLength": 60 },
-        "enabled": { "type": "boolean" },
-        "mode": { "type": "string", "enum": ["disabled", "sandbox", "production"] },
-        "notes": { "type": "string", "maxLength": 400 },
-        "updatedBy": { "type": "string", "maxLength": 128 },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "provider": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "disabled",
+            "sandbox",
+            "production"
+          ]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["provider", "enabled", "mode", "updatedBy", "updatedAt"]
+      "required": [
+        "provider",
+        "enabled",
+        "mode",
+        "updatedBy",
+        "updatedAt"
+      ]
     },
     "TripPlan": {
       "title": "TripPlan",
       "description": "Owner-scoped rich multi-city trip plan with day-by-day stops and Google Maps place references.",
       "type": "object",
       "properties": {
-        "ownerId": { "type": "string", "maxLength": 128 },
-        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
-        "startDate": { "type": "string", "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$" },
-        "endDate": { "type": "string", "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$" },
-        "travellerCount": { "type": "integer", "minimum": 1, "maximum": 20 },
-        "travellers": { "type": "array" },
-        "interests": { "type": "array" },
-        "cities": { "type": "array" },
-        "days": { "type": "array" },
-        "pace": { "type": "string", "enum": ["relaxed", "balanced", "active"] },
-        "travelMode": { "type": "string", "enum": ["DRIVING", "WALKING", "TRANSIT", "TWO_WHEELER"] },
-        "notes": { "type": "string", "maxLength": 1500 },
-        "activeShareId": { "type": "string" },
-        "sourceAttribution": { "type": "string", "maxLength": 240 },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "startDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+        },
+        "endDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+        },
+        "travellerCount": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "travellers": {
+          "type": "array"
+        },
+        "interests": {
+          "type": "array"
+        },
+        "cities": {
+          "type": "array"
+        },
+        "days": {
+          "type": "array"
+        },
+        "pace": {
+          "type": "string",
+          "enum": [
+            "relaxed",
+            "balanced",
+            "active"
+          ]
+        },
+        "travelMode": {
+          "type": "string",
+          "enum": [
+            "DRIVING",
+            "WALKING",
+            "TRANSIT",
+            "TWO_WHEELER"
+          ]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "activeShareId": {
+          "type": "string"
+        },
+        "sourceAttribution": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["ownerId", "title", "startDate", "endDate", "travellerCount", "cities", "days", "interests", "pace", "travelMode", "createdAt", "updatedAt"]
+      "required": [
+        "ownerId",
+        "title",
+        "startDate",
+        "endDate",
+        "travellerCount",
+        "cities",
+        "days",
+        "interests",
+        "pace",
+        "travelMode",
+        "createdAt",
+        "updatedAt"
+      ]
     },
     "SharedItinerary": {
       "title": "SharedItinerary",
       "description": "Controlled, revocable, expiring read-only itinerary snapshot keyed by an unguessable shareId.",
       "type": "object",
       "properties": {
-        "ownerId": { "type": "string", "maxLength": 128 },
-        "planId": { "type": "string", "maxLength": 128 },
-        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
-        "startDate": { "type": "string" },
-        "endDate": { "type": "string" },
-        "travellerCount": { "type": "integer", "minimum": 1, "maximum": 20 },
-        "interests": { "type": "array" },
-        "cities": { "type": "array" },
-        "days": { "type": "array" },
-        "pace": { "type": "string", "enum": ["relaxed", "balanced", "active"] },
-        "travelMode": { "type": "string", "enum": ["DRIVING", "WALKING", "TRANSIT", "TWO_WHEELER"] },
-        "includeNotes": { "type": "boolean" },
-        "active": { "type": "boolean" },
-        "expiresAt": { "type": "string", "format": "date-time" },
-        "sourceAttribution": { "type": "string", "maxLength": 240 },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "planId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "startDate": {
+          "type": "string"
+        },
+        "endDate": {
+          "type": "string"
+        },
+        "travellerCount": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "interests": {
+          "type": "array"
+        },
+        "cities": {
+          "type": "array"
+        },
+        "days": {
+          "type": "array"
+        },
+        "pace": {
+          "type": "string",
+          "enum": [
+            "relaxed",
+            "balanced",
+            "active"
+          ]
+        },
+        "travelMode": {
+          "type": "string",
+          "enum": [
+            "DRIVING",
+            "WALKING",
+            "TRANSIT",
+            "TWO_WHEELER"
+          ]
+        },
+        "includeNotes": {
+          "type": "boolean"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "sourceAttribution": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["ownerId", "planId", "title", "startDate", "endDate", "travellerCount", "includeNotes", "active", "createdAt", "updatedAt"]
+      "required": [
+        "ownerId",
+        "planId",
+        "title",
+        "startDate",
+        "endDate",
+        "travellerCount",
+        "includeNotes",
+        "active",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TravellerPreparationProfile": {
+      "title": "TravellerPreparationProfile",
+      "description": "Owner-only non-passport preparation intake used to personalise the Traveller Preparation Dashboard. Never stores passport numbers, scans, payment details, or visa credentials.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "nationalityCode": {
+          "type": "string",
+          "pattern": "^[A-Z]{2}$"
+        },
+        "residenceCountryCode": {
+          "type": "string",
+          "pattern": "^[A-Z]{2}$"
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 16
+        },
+        "purposeOfVisit": {
+          "type": "string",
+          "enum": [
+            "tourism",
+            "business",
+            "medical",
+            "conference",
+            "study",
+            "visiting_family",
+            "other"
+          ]
+        },
+        "arrivalDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+        },
+        "departureDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+        },
+        "travellerCount": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "isFirstVisit": {
+          "type": "boolean"
+        },
+        "arrivalEntryPoint": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "intendedCities": {
+          "type": "array",
+          "maxItems": 15
+        },
+        "arrangementsStatus": {
+          "type": "string",
+          "enum": [
+            "exploring",
+            "flights_booked",
+            "accommodation_booked",
+            "fully_planned"
+          ]
+        },
+        "accessibilityNeeds": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "dietaryNeeds": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "preparationNotes": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "consentAcceptedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "nationalityCode",
+        "residenceCountryCode",
+        "preferredLanguage",
+        "purposeOfVisit",
+        "arrivalDate",
+        "departureDate",
+        "travellerCount",
+        "isFirstVisit",
+        "arrivalEntryPoint",
+        "intendedCities",
+        "consentAcceptedAt",
+        "updatedAt"
+      ]
+    },
+    "InformationArticle": {
+      "title": "InformationArticle",
+      "description": "Phase 3 CMS article for official Traveller Information Centre guidance with workflow status, approval gate, optimistic locking, and source attribution.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 600
+        },
+        "content": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 20000
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "visa_overview",
+            "visa_categories",
+            "official_application_links",
+            "document_requirements",
+            "entry_and_exit",
+            "customs_information",
+            "currency_declaration",
+            "airport_arrival",
+            "travel_preparation",
+            "emergency_contacts",
+            "government_resources",
+            "traveller_announcements"
+          ]
+        },
+        "featuredImageUrl": {
+          "type": "string",
+          "format": "uri",
+          "maxLength": 512
+        },
+        "language": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 16
+        },
+        "travellerGroup": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "nationalityApplicability": {
+          "type": "array",
+          "maxItems": 25
+        },
+        "residenceApplicability": {
+          "type": "array",
+          "maxItems": 25
+        },
+        "travelPurposeApplicability": {
+          "type": "array",
+          "maxItems": 15
+        },
+        "officialSourceAuthority": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "officialSourceTitle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "officialSourceUrl": {
+          "type": "string",
+          "format": "uri",
+          "maxLength": 512
+        },
+        "linkedSourceIds": {
+          "type": "array",
+          "maxItems": 15
+        },
+        "sourceVerificationStatus": {
+          "type": "string",
+          "enum": [
+            "unverified",
+            "pending_verification",
+            "verified",
+            "needs_review",
+            "inaccessible",
+            "broken",
+            "archived"
+          ]
+        },
+        "reviewFrequency": {
+          "type": "string",
+          "enum": [
+            "monthly",
+            "quarterly",
+            "semi_annual",
+            "annual"
+          ]
+        },
+        "reviewPriority": {
+          "type": "string",
+          "enum": [
+            "low",
+            "normal",
+            "high",
+            "urgent"
+          ]
+        },
+        "authorId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "lastModifiedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "reviewerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "assignedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "assignedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "draft",
+            "submitted",
+            "under_review",
+            "approved",
+            "rejected",
+            "published",
+            "archived"
+          ]
+        },
+        "approvalStatus": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "approved",
+            "rejected"
+          ]
+        },
+        "approvedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "approvedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "approvedVersion": {
+          "type": "integer"
+        },
+        "approvedContentHash": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64
+        },
+        "approvalChecklist": {
+          "type": "object"
+        },
+        "rejectedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "rejectedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "rejectionReason": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "requestedChanges": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "publishedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "lastReviewedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "reviewStartedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "internalNotes": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "changeExplanation": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "version": {
+          "type": "integer"
+        },
+        "lockVersion": {
+          "type": "integer"
+        },
+        "requiresVerification": {
+          "type": "boolean"
+        },
+        "lastVerifiedDate": {
+          "type": "string"
+        },
+        "nextReviewDate": {
+          "type": "string"
+        },
+        "submittedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "publishedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "archivedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "archivedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "title",
+        "slug",
+        "summary",
+        "content",
+        "category",
+        "officialSourceAuthority",
+        "officialSourceUrl",
+        "reviewFrequency",
+        "authorId",
+        "status",
+        "approvalStatus",
+        "version",
+        "requiresVerification",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OfficialSource": {
+      "title": "OfficialSource",
+      "description": "Registry of official government sources, verification decisions, review schedules, and SSRF-safe URL health metadata.",
+      "type": "object",
+      "properties": {
+        "authorityName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "resourceTitle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "officialUrl": {
+          "type": "string",
+          "format": "uri",
+          "maxLength": 512
+        },
+        "additionalReferenceUrls": {
+          "type": "array",
+          "maxItems": 10
+        },
+        "sourceDomain": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "isGovernmentDomain": {
+          "type": "boolean"
+        },
+        "category": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1000
+        },
+        "applicability": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "applicabilityTags": {
+          "type": "array",
+          "maxItems": 15
+        },
+        "reviewFrequency": {
+          "type": "string",
+          "enum": [
+            "monthly",
+            "quarterly",
+            "semi_annual",
+            "annual"
+          ]
+        },
+        "lastCheckedDate": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lastVerifiedDate": {
+          "type": "string"
+        },
+        "nextVerificationDate": {
+          "type": "string"
+        },
+        "lastHttpStatus": {
+          "type": "integer"
+        },
+        "requiresManualInvestigation": {
+          "type": "boolean"
+        },
+        "verificationStatus": {
+          "type": "string",
+          "enum": [
+            "unverified",
+            "pending_verification",
+            "verified",
+            "needs_review",
+            "inaccessible",
+            "broken",
+            "archived"
+          ]
+        },
+        "assignedAdminUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "verifiedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "investigationNotes": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "lockVersion": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "authorityName",
+        "resourceTitle",
+        "officialUrl",
+        "sourceDomain",
+        "isGovernmentDomain",
+        "category",
+        "description",
+        "verificationStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "InformationReview": {
+      "title": "InformationReview",
+      "description": "Immutable review decision record separating author and reviewer, including checklist, assignments, and workflow transitions.",
+      "type": "object",
+      "properties": {
+        "articleId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "articleVersion": {
+          "type": "integer"
+        },
+        "authorId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "reviewerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "decision": {
+          "type": "string",
+          "enum": [
+            "comment",
+            "review_started",
+            "assigned",
+            "reassigned",
+            "changes_requested",
+            "approved",
+            "rejected",
+            "published",
+            "archived"
+          ]
+        },
+        "comments": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 2000
+        },
+        "internalComments": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "requestedChanges": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "rejectionReason": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "previousStatus": {
+          "type": "string"
+        },
+        "newStatus": {
+          "type": "string"
+        },
+        "previousReviewerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "newReviewerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "checklist": {
+          "type": "object"
+        },
+        "sourcesVerified": {
+          "type": "boolean"
+        },
+        "lastVerifiedDateConfirmed": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "articleId",
+        "articleVersion",
+        "authorId",
+        "reviewerId",
+        "decision",
+        "comments",
+        "sourcesVerified",
+        "createdAt"
+      ]
+    },
+    "InformationVersion": {
+      "title": "InformationVersion",
+      "description": "Immutable historical full-state content version snapshot.",
+      "type": "object",
+      "properties": {
+        "articleId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "versionNumber": {
+          "type": "integer"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "slug": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "category": {
+          "type": "string"
+        },
+        "language": {
+          "type": "string"
+        },
+        "travellerGroup": {
+          "type": "string"
+        },
+        "nationalityApplicability": {
+          "type": "array",
+          "maxItems": 25
+        },
+        "residenceApplicability": {
+          "type": "array",
+          "maxItems": 25
+        },
+        "travelPurposeApplicability": {
+          "type": "array",
+          "maxItems": 15
+        },
+        "officialSourceAuthority": {
+          "type": "string"
+        },
+        "officialSourceTitle": {
+          "type": "string"
+        },
+        "officialSourceUrl": {
+          "type": "string"
+        },
+        "additionalReferenceUrls": {
+          "type": "array",
+          "maxItems": 10
+        },
+        "sourceId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "linkedSourceIds": {
+          "type": "array",
+          "maxItems": 15
+        },
+        "sourceVerificationStatus": {
+          "type": "string"
+        },
+        "sourcePublicationDate": {
+          "type": "string"
+        },
+        "lastVerifiedDate": {
+          "type": "string"
+        },
+        "nextReviewDate": {
+          "type": "string"
+        },
+        "reviewFrequency": {
+          "type": "string"
+        },
+        "disclaimer": {
+          "type": "string"
+        },
+        "authorId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "editorId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedContent": {
+          "type": "string"
+        },
+        "changedFields": {
+          "type": "array"
+        },
+        "updatedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "reviewerUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "approvalStatus": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "approved",
+            "rejected"
+          ]
+        },
+        "articleStatus": {
+          "type": "string"
+        },
+        "contentHash": {
+          "type": "string"
+        },
+        "changeExplanation": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "restoredFromVersionId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "restoredFromVersionNumber": {
+          "type": "integer"
+        },
+        "approvedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "approvedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "publishedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "publishedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "articleId",
+        "versionNumber",
+        "updatedContent",
+        "updatedByUid",
+        "approvalStatus",
+        "changeExplanation",
+        "createdAt"
+      ]
+    },
+    "InformationAuditLog": {
+      "title": "InformationAuditLog",
+      "description": "Append-only CMS audit trail for privileged editorial, source, review, and role actions.",
+      "type": "object",
+      "properties": {
+        "actorUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "actorRole": {
+          "type": "string"
+        },
+        "action": {
+          "type": "string"
+        },
+        "resourceType": {
+          "type": "string"
+        },
+        "resourceId": {
+          "type": "string"
+        },
+        "resourceLabel": {
+          "type": "string"
+        },
+        "entityVersion": {
+          "type": "integer"
+        },
+        "outcome": {
+          "type": "string",
+          "enum": [
+            "success",
+            "denied",
+            "failure"
+          ]
+        },
+        "summary": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "previousValues": {
+          "type": "object"
+        },
+        "newValues": {
+          "type": "object"
+        },
+        "metadata": {
+          "type": "object"
+        },
+        "requestId": {
+          "type": "string"
+        },
+        "dedupKey": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "actorUid",
+        "actorRole",
+        "action",
+        "resourceType",
+        "resourceId",
+        "outcome",
+        "createdAt"
+      ]
+    },
+    "ContentCategory": {
+      "title": "ContentCategory",
+      "description": "Admin-managed Information Centre content category taxonomy.",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "description": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 400
+        },
+        "sortOrder": {
+          "type": "integer"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "slug",
+        "name",
+        "description",
+        "sortOrder",
+        "active",
+        "updatedAt"
+      ]
+    },
+    "InformationMaintenanceTask": {
+      "title": "InformationMaintenanceTask",
+      "description": "Server-managed review and link-investigation maintenance tasks for CMS articles and sources.",
+      "type": "object",
+      "properties": {
+        "recordType": {
+          "type": "string",
+          "enum": [
+            "article",
+            "source"
+          ]
+        },
+        "recordId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "recordTitle": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "taskType": {
+          "type": "string",
+          "enum": [
+            "scheduled_review",
+            "overdue_review",
+            "broken_link_investigation",
+            "verification_needed"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "open",
+            "assigned",
+            "in_progress",
+            "completed",
+            "cancelled"
+          ]
+        },
+        "priority": {
+          "type": "string",
+          "enum": [
+            "low",
+            "normal",
+            "high",
+            "urgent"
+          ]
+        },
+        "assignedReviewerUid": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "verificationOutcome": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "outcomeNotes": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "dueDate": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "recordType",
+        "recordId",
+        "recordTitle",
+        "taskType",
+        "status",
+        "priority",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "InformationLinkCheck": {
+      "title": "InformationLinkCheck",
+      "description": "Append-only server-written SSRF-hardened URL health monitoring log entries.",
+      "type": "object",
+      "properties": {
+        "sourceId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "url": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "checkedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "httpStatus": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "redirectUrl": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "responseTimeMs": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "outcome": {
+          "type": "string",
+          "enum": [
+            "reachable",
+            "redirected",
+            "timeout",
+            "connection_failed",
+            "access_restricted",
+            "invalid_url",
+            "needs_manual_verification"
+          ]
+        },
+        "errorDetails": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "retryCount": {
+          "type": "integer"
+        },
+        "requiresManualVerification": {
+          "type": "boolean"
+        },
+        "blockedBySsrfGuard": {
+          "type": "boolean"
+        },
+        "triggerMode": {
+          "type": "string",
+          "enum": [
+            "manual",
+            "scheduled_sweep"
+          ]
+        }
+      },
+      "required": [
+        "sourceId",
+        "url",
+        "checkedAt",
+        "outcome",
+        "retryCount",
+        "requiresManualVerification",
+        "blockedBySsrfGuard",
+        "triggerMode"
+      ]
     }
   },
   "firestore": {
-    "/users/{uid}": { "schema": { "$ref": "#/entities/User" }, "description": "Account metadata & deactivation status." },
-    "/userRoles/{uid}": { "schema": { "$ref": "#/entities/UserRole" }, "description": "Separated authoritative RBAC roles." },
-    "/travellerProfiles/{uid}": { "schema": { "$ref": "#/entities/TravellerProfile" }, "description": "Isolated PII document." },
-    "/consentRecords/{recordId}": { "schema": { "$ref": "#/entities/ConsentRecord" }, "description": "Immutable privacy/deactivation consent log." },
-    "/organisations/{orgId}": { "schema": { "$ref": "#/entities/Organisation" }, "description": "Partner organisation record." },
-    "/organisationMembers/{membershipId}": { "schema": { "$ref": "#/entities/OrganisationMember" }, "description": "Server-managed membership links." },
-    "/destinations/{destinationId}": { "schema": { "$ref": "#/entities/Destination" }, "description": "Public editorial destinations." },
-    "/experiences/{experienceId}": { "schema": { "$ref": "#/entities/Experience" }, "description": "Experience catalog entries." },
-    "/providers/{providerId}": { "schema": { "$ref": "#/entities/Provider" }, "description": "Provider applications & private contacts." },
-    "/providerVerifications/{verificationId}": { "schema": { "$ref": "#/entities/ProviderVerification" }, "description": "Immutable verification decisions." },
-    "/trips/{tripId}": { "schema": { "$ref": "#/entities/Trip" }, "description": "Owner-scoped trips." },
-    "/itineraries/{itineraryId}": { "schema": { "$ref": "#/entities/Itinerary" }, "description": "Trip-referenced itineraries." },
-    "/tripPlans/{planId}": { "schema": { "$ref": "#/entities/TripPlan" }, "description": "Owner-scoped rich trip plans with map references." },
-    "/sharedItineraries/{shareId}": { "schema": { "$ref": "#/entities/SharedItinerary" }, "description": "Controlled revocable expiring share links." },
-    "/bookingRequests/{bookingId}": { "schema": { "$ref": "#/entities/BookingRequest" }, "description": "Normalized booking requests." },
-    "/bookingEvents/{eventId}": { "schema": { "$ref": "#/entities/BookingEvent" }, "description": "Server-written booking event log." },
-    "/visaContent/{docId}": { "schema": { "$ref": "#/entities/VisaContent" }, "description": "Public visa guidance." },
-    "/customsContent/{docId}": { "schema": { "$ref": "#/entities/CustomsContent" }, "description": "Public customs guidance." },
-    "/supportTickets/{ticketId}": { "schema": { "$ref": "#/entities/SupportTicket" }, "description": "Support tickets & replies." },
-    "/notifications/{notificationId}": { "schema": { "$ref": "#/entities/Notification" }, "description": "Recipient-scoped notifications." },
-    "/auditLogs/{logId}": { "schema": { "$ref": "#/entities/AuditLog" }, "description": "Append-only audit trail." },
-    "/integrationConfigs/{configId}": { "schema": { "$ref": "#/entities/IntegrationConfig" }, "description": "Non-secret integration flags." }
+    "/users/{uid}": {
+      "schema": {
+        "$ref": "#/entities/User"
+      },
+      "description": "Account metadata & deactivation status."
+    },
+    "/userRoles/{uid}": {
+      "schema": {
+        "$ref": "#/entities/UserRole"
+      },
+      "description": "Separated authoritative RBAC roles."
+    },
+    "/travellerProfiles/{uid}": {
+      "schema": {
+        "$ref": "#/entities/TravellerProfile"
+      },
+      "description": "Isolated PII document."
+    },
+    "/consentRecords/{recordId}": {
+      "schema": {
+        "$ref": "#/entities/ConsentRecord"
+      },
+      "description": "Immutable privacy/deactivation consent log."
+    },
+    "/organisations/{orgId}": {
+      "schema": {
+        "$ref": "#/entities/Organisation"
+      },
+      "description": "Partner organisation record."
+    },
+    "/organisationMembers/{membershipId}": {
+      "schema": {
+        "$ref": "#/entities/OrganisationMember"
+      },
+      "description": "Server-managed membership links."
+    },
+    "/destinations/{destinationId}": {
+      "schema": {
+        "$ref": "#/entities/Destination"
+      },
+      "description": "Public editorial destinations."
+    },
+    "/experiences/{experienceId}": {
+      "schema": {
+        "$ref": "#/entities/Experience"
+      },
+      "description": "Experience catalog entries."
+    },
+    "/providers/{providerId}": {
+      "schema": {
+        "$ref": "#/entities/Provider"
+      },
+      "description": "Provider applications & private contacts."
+    },
+    "/providerVerifications/{verificationId}": {
+      "schema": {
+        "$ref": "#/entities/ProviderVerification"
+      },
+      "description": "Immutable verification decisions."
+    },
+    "/trips/{tripId}": {
+      "schema": {
+        "$ref": "#/entities/Trip"
+      },
+      "description": "Owner-scoped trips."
+    },
+    "/itineraries/{itineraryId}": {
+      "schema": {
+        "$ref": "#/entities/Itinerary"
+      },
+      "description": "Trip-referenced itineraries."
+    },
+    "/tripPlans/{planId}": {
+      "schema": {
+        "$ref": "#/entities/TripPlan"
+      },
+      "description": "Owner-scoped rich trip plans with map references."
+    },
+    "/sharedItineraries/{shareId}": {
+      "schema": {
+        "$ref": "#/entities/SharedItinerary"
+      },
+      "description": "Controlled revocable expiring share links."
+    },
+    "/bookingRequests/{bookingId}": {
+      "schema": {
+        "$ref": "#/entities/BookingRequest"
+      },
+      "description": "Normalized booking requests."
+    },
+    "/bookingEvents/{eventId}": {
+      "schema": {
+        "$ref": "#/entities/BookingEvent"
+      },
+      "description": "Server-written booking event log."
+    },
+    "/visaContent/{docId}": {
+      "schema": {
+        "$ref": "#/entities/VisaContent"
+      },
+      "description": "Public visa guidance."
+    },
+    "/customsContent/{docId}": {
+      "schema": {
+        "$ref": "#/entities/CustomsContent"
+      },
+      "description": "Public customs guidance."
+    },
+    "/supportTickets/{ticketId}": {
+      "schema": {
+        "$ref": "#/entities/SupportTicket"
+      },
+      "description": "Support tickets & replies."
+    },
+    "/notifications/{notificationId}": {
+      "schema": {
+        "$ref": "#/entities/Notification"
+      },
+      "description": "Recipient-scoped notifications."
+    },
+    "/auditLogs/{logId}": {
+      "schema": {
+        "$ref": "#/entities/AuditLog"
+      },
+      "description": "Append-only audit trail."
+    },
+    "/integrationConfigs/{configId}": {
+      "schema": {
+        "$ref": "#/entities/IntegrationConfig"
+      },
+      "description": "Non-secret integration flags."
+    },
+    "/travellerPreparationProfiles/{uid}": {
+      "schema": {
+        "$ref": "#/entities/TravellerPreparationProfile"
+      },
+      "description": "Owner-only non-passport traveller preparation intake."
+    },
+    "/informationArticles/{articleId}": {
+      "schema": {
+        "$ref": "#/entities/InformationArticle"
+      },
+      "description": "Phase 3 CMS articles with approval gating."
+    },
+    "/officialSources/{sourceId}": {
+      "schema": {
+        "$ref": "#/entities/OfficialSource"
+      },
+      "description": "Authoritative government source registry."
+    },
+    "/informationReviews/{reviewId}": {
+      "schema": {
+        "$ref": "#/entities/InformationReview"
+      },
+      "description": "Immutable review decisions."
+    },
+    "/informationVersions/{versionId}": {
+      "schema": {
+        "$ref": "#/entities/InformationVersion"
+      },
+      "description": "Immutable version snapshots."
+    },
+    "/informationAuditLogs/{logId}": {
+      "schema": {
+        "$ref": "#/entities/InformationAuditLog"
+      },
+      "description": "Append-only CMS audit logs."
+    },
+    "/contentCategories/{categoryId}": {
+      "schema": {
+        "$ref": "#/entities/ContentCategory"
+      },
+      "description": "Information Centre categories taxonomy."
+    },
+    "/informationMaintenanceTasks/{taskId}": {
+      "schema": {
+        "$ref": "#/entities/InformationMaintenanceTask"
+      },
+      "description": "Server-managed review and link investigation maintenance tasks."
+    },
+    "/informationLinkChecks/{checkId}": {
+      "schema": {
+        "$ref": "#/entities/InformationLinkCheck"
+      },
+      "description": "Append-only link monitoring check history."
+    }
   }
 }

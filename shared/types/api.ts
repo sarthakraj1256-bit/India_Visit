@@ -66,6 +66,10 @@ export interface UserRecord {
   organisationId: string | null;
   status: 'active' | 'deactivated' | 'suspended';
   preferredLanguage: string;
+  notificationPreferences?: {
+    cmsRemindersEnabled?: boolean;
+    cmsLinkAlertsEnabled?: boolean;
+  };
   createdAt: string;
   updatedAt: string;
 }
@@ -233,6 +237,24 @@ export interface NotificationRecord {
   category: 'booking' | 'support' | 'trip' | 'system' | 'security';
   read: boolean;
   createdAt: string;
+  eventType?: string;
+  resourceType?: 'article' | 'source' | 'task' | 'system';
+  resourceId?: string;
+  dueDate?: string | null;
+  adminRoute?: string;
+  deliveryStatus?: 'delivered' | 'failed';
+  deliveryError?: string | null;
+  idempotencyKey?: string;
+  isInternalAdmin?: boolean;
+}
+
+export interface IntegrationConfigRecord {
+  id: string;
+  provider: string;
+  enabled: boolean;
+  settings: Record<string, unknown>;
+  updatedByUid?: string;
+  updatedAt: string;
 }
 
 export interface AuditLogRecord {

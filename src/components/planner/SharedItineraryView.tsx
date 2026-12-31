@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { APIProvider } from '@vis.gl/react-google-maps';
-import { ArrowLeft, Calendar, Download, Loader2, MapPin, Navigation, Users } from 'lucide-react';
+import { Calendar, Download, Loader2, MapPin, Navigation, Users } from 'lucide-react';
+import { SiteHeader } from '@/src/components/layout/SiteHeader';
 import { CATEGORY_BY_ID, formatDistance, formatDuration } from '@/src/data/tripPlannerCatalog';
 import { exportItineraryToPdf } from '@/src/lib/pdfExport';
 import { getSharedItineraryById } from '@/src/lib/tripPlannerApi';
@@ -105,38 +106,30 @@ export function SharedItineraryView({
 
   const content = (
     <div className="min-h-screen bg-cream text-ink flex flex-col">
-      <header className="sticky top-0 z-30 h-16 bg-cream-light/95 backdrop-blur-md border-b border-line px-4 sm:px-8 flex items-center justify-between gap-4">
-        <button
-          type="button"
-          onClick={onExit}
-          className="inline-flex items-center gap-2 text-sm font-medium text-burgundy hover:text-terracotta cursor-pointer min-h-[44px]"
-        >
-          <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-          <span className="hidden sm:inline">India Visit</span>
-        </button>
-
-        <span className="font-editorial text-lg sm:text-xl font-semibold text-burgundy truncate">
-          Shared Itinerary
-        </span>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={handleExportPdf}
-            className="min-h-[40px] px-3.5 py-2 rounded-lg border border-burgundy/30 text-burgundy text-xs font-medium inline-flex items-center gap-1.5 hover:bg-cream-warm cursor-pointer"
-          >
-            <Download className="w-3.5 h-3.5" aria-hidden="true" />
-            <span className="hidden sm:inline">Export PDF</span>
-          </button>
-          <button
-            type="button"
-            onClick={onOpenPlanner}
-            className="min-h-[40px] px-3.5 py-2 rounded-lg bg-burgundy text-cream text-xs font-medium hover:bg-burgundy-deep cursor-pointer"
-          >
-            Plan Yours
-          </button>
-        </div>
-      </header>
+      <SiteHeader
+        variant="solid"
+        subtitle="Shared Itinerary"
+        rightSlot={
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleExportPdf}
+              aria-label="Export shared itinerary as PDF"
+              className="min-h-[38px] px-3 py-1.5 rounded-lg border border-burgundy/30 text-burgundy text-xs font-medium inline-flex items-center gap-1.5 hover:bg-cream-warm cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">Export PDF</span>
+            </button>
+            <button
+              type="button"
+              onClick={onOpenPlanner}
+              className="min-h-[38px] px-3 py-1.5 rounded-lg bg-burgundy text-cream text-xs font-medium hover:bg-burgundy-deep cursor-pointer"
+            >
+              Plan Yours
+            </button>
+          </div>
+        }
+      />
 
       <main className="flex-1 max-w-[1360px] w-full mx-auto px-4 sm:px-8 py-6 sm:py-8 space-y-6">
         <section className="rounded-2xl bg-cream-light border border-line p-6 space-y-4">

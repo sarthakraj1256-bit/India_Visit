@@ -22,6 +22,7 @@ const envSchema = z.object({
     .string()
     .optional()
     .transform((v) => v === 'true'),
+  CMS_SCHEDULER_SECRET: z.string().min(16).optional(),
 });
 
 export type AppEnv = Omit<z.infer<typeof envSchema>, 'ALLOWED_ORIGINS'> & {
@@ -42,6 +43,7 @@ export function loadEnv(raw: NodeJS.ProcessEnv = process.env): AppEnv {
     APP_CHECK_ENFORCED: raw.APP_CHECK_ENFORCED,
     REQUIRE_PRIVILEGED_MFA: raw.REQUIRE_PRIVILEGED_MFA,
     ENABLE_ADMIN_FIRESTORE: raw.ENABLE_ADMIN_FIRESTORE,
+    CMS_SCHEDULER_SECRET: raw.CMS_SCHEDULER_SECRET || undefined,
   });
 
   if (!parsed.success) {

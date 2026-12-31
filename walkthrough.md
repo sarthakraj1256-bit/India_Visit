@@ -1,33 +1,18 @@
 # Security Summary
 
-This pass completed the backend scalability and production-readiness audit of India Visit by eliminating every collection-wide `store.list(..., 200)` call in `server/`, replacing them with field-scoped indexed queries (keyset cursor pagination) and server-side count aggregations, and tightening multi-tenant authorization boundaries. No production Firebase resources were modified, no rules were weakened, and no deployments or billing changes were executed.
+We completed a full quality, regression, and security review of the India Visit Traveller Information Centre and its Admin CMS (Phases 3.1 through 3.7) along with earlier traveller portal features. No critical or high-severity security flaws were found, and the dependency check reported zero known vulnerabilities across 542 installed packages.
 
-## Key Improvements
-- **Zero Unbounded Collection Scans:** All **18** `store.list()` call sites across **12 backend modules / 14 endpoints** were eliminated (`5× store.count()` on `GET /api/v1/admin/overview`, `11` paginated list endpoints bounded to `limit + 1` with hard max `50`, and `2` single-record slug lookups bounded to `limit: 1`).
-- **Strict Keyset Cursors:** Replaced silent offset-cursor fallback with strict opaque keyset tokens bound to sort field, sort direction, and document ID tie-breaker. Malformed, oversized, legacy offset, or cross-sort replay cursors are rejected with `400 VALIDATION_ERROR`.
-- **Fail-Closed Tenant Isolation:** Closed a gap on `GET /api/v1/bookings` so partner accounts missing an organisation ID or requesting another organisation's `providerId` receive `403 FORBIDDEN`. Notifications remain pinned to the authenticated recipient even for admins, and public catalogs pin `status == 'published'` or `verificationStatus == 'approved'`.
-- **Composite Index Parity:** Added **58** composite indexes across **11** collections in `firestore.indexes.json` (byte-for-byte mirrored at `firebase/firestore.indexes.json` and wired in `firebase.json`).
-- **Verification Alignment:** Fixed two legacy blueprint count assertions (`20` -> `22` to include `TripPlan` and `SharedItinerary`), enabled `@types/google.maps` in `tsconfig.json`, and resolved two minor TypeScript typing mismatches (`store.ts`, `tripPlannerApi.ts`, and `backendScalability.test.ts`).
+Three targeted improvements were applied during this audit:
+1. **Bounded traveller portal queries** — Five client-side database reads in the Traveller Portal (trips, itineraries, bookings, support tickets, and notifications) now request at most 50 records each, matching the server API and preventing oversized reads as account history grows.
+2. **Smaller, faster initial page load with isolated admin code** — The Traveller Portal, Trip Planner, Shared Itinerary view, Information Centre, and entire Admin CMS now load only when a visitor opens those sections. This cut the initial public script bundle from 2,695 kB (702 kB compressed) down to 504 kB (145 kB compressed) — an 81% reduction — and keeps admin interface code out of the public landing page. Separate vendor bundles were also created for Firebase and PDF export without hiding build size advisories.
+3. **Stronger scheduler secret verification** — The external maintenance trigger now hashes both the configured secret and the incoming header to fixed-length digests before performing a constant-time comparison, eliminating any timing clue about the secret's length. It continues to stay disabled (returning 503) when unconfigured.
 
 ## PoC Verification
 
-### Verification Executed
-- **Backend Scalability & Isolation Suite (`tests/security/backendScalability.test.ts`):** **9/9 tests passed**, proving zero `store.list(` calls in `server/`, exact admin overview counts past 200 records with 0 document reads, deterministic pagination past doc #200 and on colliding timestamps, rejection of malformed/replayed cursors and invalid limits (`400`), cross-user and cross-tenant isolation (`403`), catalog status pinning, empty result envelopes, and `firestore.indexes.json` mirror parity.
-- **Full Security Suite (`npm run test:security`):** **8/8 files, 91/91 tests passed**.
-- **Full Offline Suite (`npx vitest run`):** **8 passed, 2 skipped (10 files) · 91 passed, 25 skipped (116 total)**.
-- **Type Check & Production Build:** `tsc --noEmit` completed with **0 errors** and `compile_applet` succeeded.
-- **Mirror Parity:** `diff -u` confirmed all **4** pairs (`firestore.rules`, `storage.rules`, `firebase-blueprint.json`, `firestore.indexes.json`) are byte-for-byte identical.
-- **Dependency Audit (`bun audit`):** **0 vulnerabilities** across 542 packages.
+Each security control and remediation was checked with automated tests executed locally (`npm run test:security`, **20/20 test files, 191/191 tests passed**), TypeScript checks (`tsc --noEmit`, 0 errors), and a full production build (`npm run build`):
 
-### Skipped / Remaining Items
-- **Live Firestore (14 tests) & Storage (11 tests) Emulators:** Skipped because Java is not installed in this environment (`JAVA_MISSING`).
-- **Client SDK Query Caps:** Owner-scoped `getDocs()` calls in `src/lib/portalApi.ts` (5 queries) and `src/lib/tripPlannerApi.ts` (1 query) do not yet include explicit `.limit(...)` bounds.
-- **Case-Sensitive `state` Filter:** `GET /api/v1/destinations?state=...` is exact-match in Firestore until a `stateLower` field backfill is added.
-- **Final Verdict:** **CONDITIONAL PASS** pending JDK emulator execution, index deployment in a user-owned GCP project, and the minor follow-ups listed in `BACKEND_SCALABILITY_AUDIT.md`.
-
-### Deliverables Created / Updated
-- `BACKEND_SCALABILITY_AUDIT.md`
-- `BACKEND_SCALABILITY_REMEDIATION.md`
-- `firestore.indexes.json` & `firebase/firestore.indexes.json`
-- `tests/security/backendScalability.test.ts`
-- `DATABASE_SCHEMA.md` & `API_REFERENCE.md`
+- **Disabled accounts, expired tokens, and role boundaries:** Automated requests verified that missing, expired, disabled, deactivated, and standard traveller accounts are denied access to Admin CMS endpoints. Read-only admins can view but cannot create or edit articles, sources, or roles. Content editors cannot approve, publish, or change roles. Content reviewers cannot manage roles and are blocked with a 403 error and an audit record if they attempt to approve their own article using a complete review checklist.
+- **Scheduler trigger fail-closed protection:** Calling the scheduler endpoint with no configured secret or a short secret returns `503`. With a valid secret configured in tests, empty, incorrect, shortened, and extended headers all return `401` without echoing the secret, while the valid header returns `200`.
+- **Outbound URL safety checks:** Automated tests confirmed the link checker rejects cloud metadata addresses, loopback and private IPv4/IPv6 ranges, IPv4-mapped IPv6 and NAT64 forms, non-HTTPS schemes, embedded credentials, non-443 ports, and HTTPS-to-HTTP redirect downgrades.
+- **Query bounds & code splitting:** Automated checks confirmed all five client-side Traveller Portal queries apply `limit(50)`, all five secondary routes use lazy loading with accessible loading fallbacks, secret comparison uses SHA-256 digests, and build size warnings remain enabled.
+- **Environment limits noted honestly:** Live Firestore and Storage Emulator rule tests could not be run in this container because Java (JDK 17/21) is not installed. Automated background scheduling is also not active in the preview environment because no scheduler secret is configured. No deployments were performed.

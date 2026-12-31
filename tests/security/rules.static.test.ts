@@ -207,15 +207,34 @@ describe('Firebase Rules, Blueprint & Secrets Static Policy Verification', () =>
     expect(storageRules).toMatch(/match \/public\/destinations\/\{destinationId\}\/\{fileName\}[\s\S]*?allow write:\s*if false;/);
   });
 
-  it('ships valid JSON blueprint defining all 20 collections and placeholder-only .env.example', () => {
+  it('ships valid JSON blueprint defining all 31 collections and placeholder-only .env.example', () => {
     const bp = JSON.parse(blueprintRaw) as {
       entities?: Record<string, unknown>;
       firestore?: Record<string, unknown>;
     };
-    expect(Object.keys(bp.entities ?? {}).length).toBe(22);
-    expect(Object.keys(bp.firestore ?? {}).length).toBe(22);
+    expect(Object.keys(bp.entities ?? {}).length).toBe(31);
+    expect(Object.keys(bp.firestore ?? {}).length).toBe(31);
     expect(bp.entities).toHaveProperty('TripPlan');
     expect(bp.entities).toHaveProperty('SharedItinerary');
+    expect(bp.entities).toHaveProperty('TravellerPreparationProfile');
+    expect(bp.entities).toHaveProperty('InformationArticle');
+    expect(bp.entities).toHaveProperty('OfficialSource');
+    expect(bp.entities).toHaveProperty('InformationReview');
+    expect(bp.entities).toHaveProperty('InformationVersion');
+    expect(bp.entities).toHaveProperty('InformationAuditLog');
+    expect(bp.entities).toHaveProperty('ContentCategory');
+    expect(bp.entities).toHaveProperty('InformationMaintenanceTask');
+    expect(bp.entities).toHaveProperty('InformationLinkCheck');
+    for (const col of [
+      'informationArticles',
+      'officialSources',
+      'informationReviews',
+      'informationVersions',
+      'informationAuditLogs',
+      'contentCategories',
+    ]) {
+      expect(firestoreRules).toMatch(new RegExp(`match\\s+\\/${col}\\/\\{[^}]+\\}\\s*\\{`));
+    }
     expect(envExample).not.toMatch(/AIza[0-9A-Za-z_-]{20,}/);
     expect(envExample).not.toContain('BEGIN PRIVATE KEY');
     expect(envExample).toContain('GEMINI_API_KEY=');
