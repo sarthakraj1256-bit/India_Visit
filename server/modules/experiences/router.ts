@@ -5,7 +5,7 @@ import {
   idParamSchema,
   publishExperienceSchema,
 } from '../../../shared/schemas';
-import type { DataStore } from '../../repositories/store';
+import type { DataStore, StoreFilter } from '../../repositories/store';
 import type { AuditService } from '../audit/service';
 import { getAuth } from '../../middleware/auth';
 import {
@@ -15,7 +15,7 @@ import {
 } from '../../middleware/rbac';
 import { validateBody, validateParams, validateQuery } from '../../middleware/validate';
 import { NotFoundError } from '../../config/errors';
-import { newId, paginateArray, sendSuccess } from '../../utils/sanitize';
+import { newId, sendSuccess } from '../../utils/sanitize';
 
 export function createExperiencesRouter(
   store: DataStore,
@@ -24,7 +24,7 @@ export function createExperiencesRouter(
 ): Router {
   const router = Router();
 
-  // Public published experiences list
+  // Public published experiences list (ignores any client-supplied status filter)
   router.get('/', validateQuery(experienceQuerySchema), async (_req, res, next) => {
     try {
       const q = res.locals.validatedQuery as {
@@ -36,22 +36,22 @@ export function createExperiencesRouter(
         providerId?: string;
         category?: string;
       };
-      const all = await store.list('experiences', 200);
-      const filtered = all
-        .filter((e) => e.status === 'published')
-        .filter((e) => (!q.destinationId || e.destinationId === q.destinationId))
-        .filter((e) => (!q.providerId || e.providerId === q.providerId))
-        .filter((e) => (!q.category || e.category === q.category))
-        .sort((a, b) => {
-          const cmp =
-            q.sortBy === 'title'
-              ? a.title.localeCompare(b.title)
-              : q.sortBy === 'priceHintUsd'
-                ? a.priceHintUsd - b.priceHintUsd
-                : a.createdAt.localeCompare(b.createdAt);
-          return q.sortOrder === 'asc' ? cmp : -cmp;
-        });
-      const page = paginateArray(filtered, q.limit, q.cursor);
+      const filters: StoreFilter[] = [{ field: 'status', op: '==', value: 'published' }];
+      if (q.destinationId) {
+        filters.push({ field: 'destinationId', op: '==', value: q.destinationId });
+      }
+      if (q.providerId) {
+        filters.push({ field: 'providerId', op: '==', value: q.providerId });
+      }
+      if (q.category) {
+        filters.push({ field: 'category', op: '==', value: q.category });
+      }
+      const page = await store.query('experiences', {
+        filters,
+        orderBy: [{ field: q.sortBy, direction: q.sortOrder }],
+        limit: q.limit,
+        cursor: q.cursor,
+      });
       sendSuccess(res, 200, page.items, {
         limit: q.limit,
         nextCursor: page.nextCursor,

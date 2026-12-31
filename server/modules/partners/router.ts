@@ -1,11 +1,15 @@
 import { Router } from 'express';
-import { invitePartnerMemberSchema, orgIdParamSchema } from '../../../shared/schemas';
+import {
+  invitePartnerMemberSchema,
+  orgIdParamSchema,
+  paginationQuerySchema,
+} from '../../../shared/schemas';
 import { canPartnerOwnerInviteRole } from '../../../shared/rbac/roles';
 import type { DataStore } from '../../repositories/store';
 import type { AuditService } from '../audit/service';
 import { getAuth } from '../../middleware/auth';
 import { assertOrgMemberOrRoles, requirePermission } from '../../middleware/rbac';
-import { validateBody, validateParams } from '../../middleware/validate';
+import { validateBody, validateParams, validateQuery } from '../../middleware/validate';
 import { ForbiddenError, NotFoundError } from '../../config/errors';
 import { newId, sendSuccess } from '../../utils/sanitize';
 
@@ -15,14 +19,29 @@ export function createPartnersRouter(store: DataStore, audit: AuditService): Rou
   router.get(
     '/organisations/:orgId/members',
     validateParams(orgIdParamSchema),
+    validateQuery(paginationQuerySchema),
     async (req, res, next) => {
       try {
         assertOrgMemberOrRoles(res, req.params.orgId, ['admin', 'super_admin']);
-        const all = await store.list('organisationMembers', 200);
-        const members = all.filter(
-          (m) => m.organisationId === req.params.orgId && m.status === 'active'
-        );
-        sendSuccess(res, 200, members);
+        const q = res.locals.validatedQuery as {
+          limit: number;
+          cursor?: string;
+          sortOrder: 'asc' | 'desc';
+        };
+        const page = await store.query('organisationMembers', {
+          filters: [
+            { field: 'organisationId', op: '==', value: req.params.orgId },
+            { field: 'status', op: '==', value: 'active' },
+          ],
+          orderBy: [{ field: 'createdAt', direction: q.sortOrder }],
+          limit: q.limit,
+          cursor: q.cursor,
+        });
+        sendSuccess(res, 200, page.items, {
+          limit: q.limit,
+          nextCursor: page.nextCursor,
+          hasMore: page.hasMore,
+        });
       } catch (err) {
         next(err);
       }

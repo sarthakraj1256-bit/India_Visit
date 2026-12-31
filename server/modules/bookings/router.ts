@@ -6,7 +6,7 @@ import {
   updateBookingStatusSchema,
 } from '../../../shared/schemas';
 import { BOOKING_TRANSITIONS, TRIP_TERMINAL_STATUSES } from '../../../shared/constants';
-import type { DataStore } from '../../repositories/store';
+import type { DataStore, StoreFilter } from '../../repositories/store';
 import type { AuditService } from '../audit/service';
 import { getAuth } from '../../middleware/auth';
 import { requireIdempotencyKey, saveIdempotencyResponse } from '../../middleware/idempotency';
@@ -17,7 +17,7 @@ import {
 } from '../../middleware/rbac';
 import { validateBody, validateParams, validateQuery } from '../../middleware/validate';
 import { ConflictError, ForbiddenError, NotFoundError } from '../../config/errors';
-import { newId, paginateArray, sendSuccess } from '../../utils/sanitize';
+import { newId, sendSuccess } from '../../utils/sanitize';
 
 export function createBookingsRouter(
   store: DataStore,
@@ -38,32 +38,45 @@ export function createBookingsRouter(
         tripId?: string;
         providerId?: string;
       };
-      const all = await store.list('bookings', 200);
-      const scoped = all.filter((b) => {
-        if (auth.role === 'admin' || auth.role === 'super_admin' || auth.role === 'support_agent') {
-          return true;
-        }
-        if (
-          (auth.role === 'partner_owner' || auth.role === 'partner_staff') &&
-          auth.organisationId === b.providerId
-        ) {
-          return true;
-        }
-        return b.travellerId === auth.uid;
-      });
-      const filtered = scoped
-        .filter((b) => (!q.status || b.status === q.status))
-        .filter((b) => (!q.tripId || b.tripId === q.tripId))
-        .filter((b) => (!q.providerId || b.providerId === q.providerId))
-        .sort((a, b) => {
-          const cmp =
-            q.sortBy === 'preferredDate'
-              ? a.preferredDate.localeCompare(b.preferredDate)
-              : a.createdAt.localeCompare(b.createdAt);
-          return q.sortOrder === 'asc' ? cmp : -cmp;
-        });
 
-      const page = paginateArray(filtered, q.limit, q.cursor);
+      const filters: StoreFilter[] = [];
+      const isPrivilegedStaff =
+        auth.role === 'admin' || auth.role === 'super_admin' || auth.role === 'support_agent';
+      const isPartner = auth.role === 'partner_owner' || auth.role === 'partner_staff';
+
+      if (isPrivilegedStaff) {
+        if (q.providerId) {
+          filters.push({ field: 'providerId', op: '==', value: q.providerId });
+        }
+      } else if (isPartner) {
+        if (!auth.organisationId) {
+          throw new ForbiddenError('Partner account is not assigned to an organisation.');
+        }
+        if (q.providerId && q.providerId !== auth.organisationId) {
+          throw new ForbiddenError('Partners cannot query bookings for another organisation.');
+        }
+        filters.push({ field: 'providerId', op: '==', value: auth.organisationId });
+      } else {
+        // Travellers are strictly scoped to their own booking requests
+        filters.push({ field: 'travellerId', op: '==', value: auth.uid });
+        if (q.providerId) {
+          filters.push({ field: 'providerId', op: '==', value: q.providerId });
+        }
+      }
+
+      if (q.status) {
+        filters.push({ field: 'status', op: '==', value: q.status });
+      }
+      if (q.tripId) {
+        filters.push({ field: 'tripId', op: '==', value: q.tripId });
+      }
+
+      const page = await store.query('bookings', {
+        filters,
+        orderBy: [{ field: q.sortBy, direction: q.sortOrder }],
+        limit: q.limit,
+        cursor: q.cursor,
+      });
       sendSuccess(res, 200, page.items, {
         limit: q.limit,
         nextCursor: page.nextCursor,

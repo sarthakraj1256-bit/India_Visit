@@ -9,7 +9,7 @@ import { getAuth } from '../../middleware/auth';
 import { assertOrgMemberOrRoles, requireVerifiedEmail } from '../../middleware/rbac';
 import { validateBody, validateParams, validateQuery } from '../../middleware/validate';
 import { NotFoundError } from '../../config/errors';
-import { newId, paginateArray, sendSuccess } from '../../utils/sanitize';
+import { newId, sendSuccess } from '../../utils/sanitize';
 
 export function createProvidersRouter(
   store: DataStore,
@@ -20,13 +20,19 @@ export function createProvidersRouter(
   // Public read returns ONLY approved providers with contact email omitted
   router.get('/', validateQuery(paginationQuerySchema), async (_req, res, next) => {
     try {
-      const q = res.locals.validatedQuery as { limit: number; cursor?: string };
-      const all = await store.list('providers', 200);
-      const approved = all
-        .filter((p) => p.verificationStatus === 'approved')
-        .map(({ contactEmail: _email, ...publicFields }) => publicFields);
-      const page = paginateArray(approved, q.limit, q.cursor);
-      sendSuccess(res, 200, page.items, {
+      const q = res.locals.validatedQuery as {
+        limit: number;
+        cursor?: string;
+        sortOrder: 'asc' | 'desc';
+      };
+      const page = await store.query('providers', {
+        filters: [{ field: 'verificationStatus', op: '==', value: 'approved' }],
+        orderBy: [{ field: 'createdAt', direction: q.sortOrder }],
+        limit: q.limit,
+        cursor: q.cursor,
+      });
+      const publicItems = page.items.map(({ contactEmail: _email, ...publicFields }) => publicFields);
+      sendSuccess(res, 200, publicItems, {
         limit: q.limit,
         nextCursor: page.nextCursor,
         hasMore: page.hasMore,

@@ -58,20 +58,20 @@ export function createAdminRouter(store: DataStore, audit: AuditService): Router
 
   router.get('/overview', requirePermission('admin:overview'), async (_req, res, next) => {
     try {
-      const [users, trips, bookings, tickets, providers] = await Promise.all([
-        store.list('users', 200),
-        store.list('trips', 200),
-        store.list('bookings', 200),
-        store.list('supportTickets', 200),
-        store.list('providers', 200),
+      const [users, trips, pendingBookings, openTickets, pendingProviders] = await Promise.all([
+        store.count('users'),
+        store.count('trips'),
+        store.count('bookings', [{ field: 'status', op: '==', value: 'requested' }]),
+        store.count('supportTickets', [{ field: 'status', op: '==', value: 'open' }]),
+        store.count('providers', [{ field: 'verificationStatus', op: '==', value: 'pending' }]),
       ]);
       sendSuccess(res, 200, {
         counts: {
-          users: users.length,
-          trips: trips.length,
-          pendingBookings: bookings.filter((b) => b.status === 'requested').length,
-          openTickets: tickets.filter((t) => t.status === 'open').length,
-          pendingProviders: providers.filter((p) => p.verificationStatus === 'pending').length,
+          users,
+          trips,
+          pendingBookings,
+          openTickets,
+          pendingProviders,
         },
       });
     } catch (err) {

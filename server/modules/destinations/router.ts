@@ -4,14 +4,14 @@ import {
   destinationQuerySchema,
   slugParamSchema,
 } from '../../../shared/schemas';
-import type { DataStore } from '../../repositories/store';
+import type { DataStore, StoreFilter } from '../../repositories/store';
 import type { AuditService } from '../audit/service';
 import type { RequestHandler } from 'express';
 import { getAuth } from '../../middleware/auth';
 import { requirePermission } from '../../middleware/rbac';
 import { validateBody, validateParams, validateQuery } from '../../middleware/validate';
 import { ConflictError, NotFoundError } from '../../config/errors';
-import { newId, paginateArray, sendSuccess } from '../../utils/sanitize';
+import { newId, sendSuccess } from '../../utils/sanitize';
 
 export function createDestinationsRouter(
   store: DataStore,
@@ -20,7 +20,7 @@ export function createDestinationsRouter(
 ): Router {
   const router = Router();
 
-  // Public catalog read (published records only)
+  // Public catalog read (published records only — ignores any client-supplied status filter)
   router.get('/', validateQuery(destinationQuerySchema), async (_req, res, next) => {
     try {
       const q = res.locals.validatedQuery as {
@@ -31,20 +31,19 @@ export function createDestinationsRouter(
         category?: string;
         state?: string;
       };
-      const all = await store.list('destinations', 200);
-      const filtered = all
-        .filter((d) => d.status === 'published')
-        .filter((d) => (!q.category || d.category === q.category))
-        .filter((d) => (!q.state || d.state.toLowerCase() === q.state.toLowerCase()))
-        .sort((a, b) => {
-          const cmp =
-            q.sortBy === 'name'
-              ? a.name.localeCompare(b.name)
-              : a.createdAt.localeCompare(b.createdAt);
-          return q.sortOrder === 'asc' ? cmp : -cmp;
-        });
-
-      const page = paginateArray(filtered, q.limit, q.cursor);
+      const filters: StoreFilter[] = [{ field: 'status', op: '==', value: 'published' }];
+      if (q.category) {
+        filters.push({ field: 'category', op: '==', value: q.category });
+      }
+      if (q.state) {
+        filters.push({ field: 'state', op: '==', value: q.state });
+      }
+      const page = await store.query('destinations', {
+        filters,
+        orderBy: [{ field: q.sortBy, direction: q.sortOrder }],
+        limit: q.limit,
+        cursor: q.cursor,
+      });
       sendSuccess(res, 200, page.items, {
         limit: q.limit,
         nextCursor: page.nextCursor,
@@ -57,8 +56,14 @@ export function createDestinationsRouter(
 
   router.get('/:slug', validateParams(slugParamSchema), async (req, res, next) => {
     try {
-      const all = await store.list('destinations', 200);
-      const found = all.find((d) => d.slug === req.params.slug && d.status === 'published');
+      const page = await store.query('destinations', {
+        filters: [
+          { field: 'slug', op: '==', value: req.params.slug },
+          { field: 'status', op: '==', value: 'published' },
+        ],
+        limit: 1,
+      });
+      const found = page.items[0];
       if (!found) throw new NotFoundError('Destination not found.');
       sendSuccess(res, 200, found);
     } catch (err) {
@@ -75,8 +80,11 @@ export function createDestinationsRouter(
     async (req, res, next) => {
       try {
         const auth = getAuth(res);
-        const existing = await store.list('destinations', 200);
-        if (existing.some((d) => d.slug === req.body.slug)) {
+        const existing = await store.query('destinations', {
+          filters: [{ field: 'slug', op: '==', value: req.body.slug as string }],
+          limit: 1,
+        });
+        if (existing.items.length > 0) {
           throw new ConflictError('A destination with this slug already exists.');
         }
 

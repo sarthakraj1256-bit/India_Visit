@@ -8,7 +8,7 @@ Machine-readable OpenAPI 3.1 specification: **`docs/openapi/openapi.yaml`** (ser
 - **Authentication:** `Authorization: Bearer <Firebase ID Token>` on protected endpoints.
 - **App Check (when `APP_CHECK_ENFORCED=true`):** `X-Firebase-AppCheck: <token>`.
 - **Idempotency:** Required on `POST /api/v1/bookings` via `Idempotency-Key` header (`8–128` alphanumeric, `_`, `-`, or `:` chars). Replays return the original status/payload with header `Idempotency-Replayed: true`.
-- **Pagination query params (list endpoints):** `limit` (default `20`, max `50`), `cursor` (opaque base64url), `sortOrder` (`asc` | `desc`).
+- **Pagination query params (list endpoints):** `limit` (default `20`, max `50`), `cursor` (opaque base64url keyset token bound to `sortBy` + `sortOrder` + document ID tie-breaker; malformed, offset, or cross-sort cursors return `400 VALIDATION_ERROR`), `sortOrder` (`asc` | `desc`).
 - **Success envelope:** `{ "data": <payload>, "meta": { "requestId", "timestamp", "limit?", "nextCursor?", "hasMore?" } }`
 - **Error envelope:** `{ "error": { "code", "message", "details?", "requestId" } }`
 - **Standard error codes:** `BAD_REQUEST` (`400`), `VALIDATION_ERROR` (`400`), `IDEMPOTENCY_KEY_REQUIRED` (`400`), `UNAUTHENTICATED` (`401`), `APP_CHECK_REQUIRED` (`401`), `FORBIDDEN` (`403`), `ACCOUNT_SUSPENDED` (`403`), `MFA_REQUIRED` (`403`), `NOT_FOUND` (`404`), `CONFLICT` (`409`), `TERMINAL_STATE_LOCKED` (`409`), `PAYLOAD_TOO_LARGE` (`413`), `RATE_LIMITED` (`429`), `INTERNAL_ERROR` (`500`), `UPSTREAM_ERROR` (`502`), `SERVICE_UNAVAILABLE` (`503`).

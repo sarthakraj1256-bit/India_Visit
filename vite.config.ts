@@ -49,6 +49,8 @@ export default defineConfig(() => {
         'firebase/firestore',
         'firebase/storage',
         'zod',
+        '@vis.gl/react-google-maps',
+        'jspdf',
       ],
     },
     resolve: {

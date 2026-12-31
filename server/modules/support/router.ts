@@ -7,13 +7,13 @@ import {
   updateTicketSchema,
 } from '../../../shared/schemas';
 import { TICKET_TERMINAL_STATUSES, TICKET_TRANSITIONS } from '../../../shared/constants';
-import type { DataStore } from '../../repositories/store';
+import type { DataStore, StoreFilter } from '../../repositories/store';
 import type { AuditService } from '../audit/service';
 import { getAuth } from '../../middleware/auth';
 import { assertOwnerOrRoles, requirePermission, requireVerifiedEmail } from '../../middleware/rbac';
 import { validateBody, validateParams, validateQuery } from '../../middleware/validate';
 import { ConflictError, ForbiddenError, NotFoundError } from '../../config/errors';
-import { newId, paginateArray, sendSuccess } from '../../utils/sanitize';
+import { newId, sendSuccess } from '../../utils/sanitize';
 
 export function createSupportRouter(store: DataStore, audit: AuditService): Router {
   const router = Router();
@@ -21,13 +21,22 @@ export function createSupportRouter(store: DataStore, audit: AuditService): Rout
   router.get('/tickets', validateQuery(paginationQuerySchema), async (_req, res, next) => {
     try {
       const auth = getAuth(res);
-      const q = res.locals.validatedQuery as { limit: number; cursor?: string };
-      const all = await store.list('supportTickets', 200);
+      const q = res.locals.validatedQuery as {
+        limit: number;
+        cursor?: string;
+        sortOrder: 'asc' | 'desc';
+      };
       const canSeeAll =
         auth.role === 'support_agent' || auth.role === 'admin' || auth.role === 'super_admin';
-      const scoped = canSeeAll ? all : all.filter((t) => t.ownerId === auth.uid);
-      scoped.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-      const page = paginateArray(scoped, q.limit, q.cursor);
+      const filters: StoreFilter[] = canSeeAll
+        ? []
+        : [{ field: 'ownerId', op: '==', value: auth.uid }];
+      const page = await store.query('supportTickets', {
+        filters,
+        orderBy: [{ field: 'createdAt', direction: q.sortOrder }],
+        limit: q.limit,
+        cursor: q.cursor,
+      });
       sendSuccess(res, 200, page.items, {
         limit: q.limit,
         nextCursor: page.nextCursor,

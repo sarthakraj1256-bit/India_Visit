@@ -813,5 +813,79 @@ service cloud.firestore {
     match /idempotencyKeys/{keyHash} {
       allow read, write: if false;
     }
+
+    // ---------------------------------------------------------------
+    // 13. Trip Planning System (Owner-Scoped Plans & Controlled Shares)
+    // ---------------------------------------------------------------
+    match /tripPlans/{planId} {
+      allow get: if isValidId(planId) && isSignedIn()
+        && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(planId) && isVerified()
+        && incoming().ownerId == request.auth.uid
+        && incoming().title is string && incoming().title.size() >= 2 && incoming().title.size() <= 120
+        && isValidIsoDate(incoming().startDate)
+        && isValidIsoDate(incoming().endDate)
+        && incoming().endDate >= incoming().startDate
+        && incoming().travellerCount is int && incoming().travellerCount >= 1 && incoming().travellerCount <= 20
+        && incoming().cities is list && incoming().cities.size() <= 15
+        && incoming().days is list && incoming().days.size() <= 30
+        && incoming().interests is list && incoming().interests.size() <= 9
+        && incoming().pace in ['relaxed', 'balanced', 'active']
+        && incoming().travelMode in ['DRIVING', 'WALKING', 'TRANSIT', 'TWO_WHEELER']
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(planId) && isVerified()
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().title is string && incoming().title.size() >= 2 && incoming().title.size() <= 120
+        && isValidIsoDate(incoming().startDate)
+        && isValidIsoDate(incoming().endDate)
+        && incoming().endDate >= incoming().startDate
+        && incoming().travellerCount is int && incoming().travellerCount >= 1 && incoming().travellerCount <= 20
+        && incoming().cities is list && incoming().cities.size() <= 15
+        && incoming().days is list && incoming().days.size() <= 30
+        && incoming().interests is list && incoming().interests.size() <= 9
+        && incoming().pace in ['relaxed', 'balanced', 'active']
+        && incoming().travelMode in ['DRIVING', 'WALKING', 'TRANSIT', 'TWO_WHEELER']
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(planId) && isVerified()
+        && existing().ownerId == request.auth.uid;
+    }
+
+    match /sharedItineraries/{shareId} {
+      // Controlled unguessable-link read only when active and unexpired; no public list/enumeration.
+      allow get: if isValidId(shareId) && (
+        (isSignedIn() && existing().ownerId == request.auth.uid)
+        || (existing().active == true
+          && (!('expiresAt' in existing()) || existing().expiresAt == null || request.time < existing().expiresAt))
+      );
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(shareId) && isVerified()
+        && shareId.size() >= 16
+        && incoming().ownerId == request.auth.uid
+        && incoming().planId is string && isValidId(incoming().planId)
+        && incoming().active is bool
+        && incoming().title is string && incoming().title.size() >= 2 && incoming().title.size() <= 120
+        && isValidIsoDate(incoming().startDate)
+        && isValidIsoDate(incoming().endDate)
+        && incoming().travellerCount is int && incoming().travellerCount >= 1 && incoming().travellerCount <= 20
+        && incoming().includeNotes is bool
+        && (!('expiresAt' in incoming()) || incoming().expiresAt == null || incoming().expiresAt is timestamp)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(shareId) && isVerified()
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().planId == existing().planId
+        && incoming().createdAt == existing().createdAt
+        && incoming().active is bool
+        && incoming().includeNotes is bool
+        && (!('expiresAt' in incoming()) || incoming().expiresAt == null || incoming().expiresAt is timestamp)
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(shareId) && isVerified()
+        && existing().ownerId == request.auth.uid;
+    }
   }
 }

@@ -1,6 +1,7 @@
 import type { Response } from 'express';
 import { randomUUID } from 'node:crypto';
 import type { ApiSuccessEnvelope } from '../../shared/types/api';
+import { ValidationError } from '../config/errors';
 
 const OPERATOR_KEY_PATTERN = /^\$/;
 
@@ -27,10 +28,87 @@ export function sanitizePlainText(input: string): string {
     .trim();
 }
 
+export type CursorScalar = string | number | boolean | null;
+
+export interface KeysetCursorPayload {
+  /** Sort field value(s) from the last returned document. */
+  v: CursorScalar[];
+  /** Document ID tie-breaker from the last returned document. */
+  id: string;
+  /** Primary sort field name (prevents cross-query cursor replay). */
+  f: string;
+  /** Primary sort direction (prevents cursor reuse across asc/desc). */
+  d: 'asc' | 'desc';
+}
+
+const VALID_CURSOR_ID = /^[a-zA-Z0-9_-]{1,128}$/;
+
+export function encodeKeysetCursor(payload: KeysetCursorPayload): string {
+  return Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+}
+
+export function decodeKeysetCursor(
+  cursor: string,
+  expectedSortField: string,
+  expectedSortOrder: 'asc' | 'desc'
+): KeysetCursorPayload {
+  if (!cursor || cursor.length > 256 || !/^[A-Za-z0-9_-]+$/.test(cursor)) {
+    throw new ValidationError('Invalid pagination cursor format.');
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));
+  } catch {
+    throw new ValidationError('Invalid pagination cursor encoding.');
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new ValidationError('Invalid pagination cursor structure.');
+  }
+  const obj = parsed as Record<string, unknown>;
+  if (
+    typeof obj.id !== 'string' ||
+    !VALID_CURSOR_ID.test(obj.id) ||
+    typeof obj.f !== 'string' ||
+    (obj.d !== 'asc' && obj.d !== 'desc') ||
+    !Array.isArray(obj.v) ||
+    obj.v.length < 1 ||
+    obj.v.length > 4
+  ) {
+    throw new ValidationError('Invalid pagination cursor fields.');
+  }
+  for (const scalar of obj.v) {
+    if (
+      scalar !== null &&
+      typeof scalar !== 'string' &&
+      typeof scalar !== 'number' &&
+      typeof scalar !== 'boolean'
+    ) {
+      throw new ValidationError('Invalid pagination cursor value.');
+    }
+    if (typeof scalar === 'number' && !Number.isFinite(scalar)) {
+      throw new ValidationError('Invalid pagination cursor numeric value.');
+    }
+    if (typeof scalar === 'string' && scalar.length > 160) {
+      throw new ValidationError('Invalid pagination cursor string length.');
+    }
+  }
+  if (obj.f !== expectedSortField || obj.d !== expectedSortOrder) {
+    throw new ValidationError('Pagination cursor does not match requested sort field or order.');
+  }
+  return {
+    v: obj.v as CursorScalar[],
+    id: obj.id,
+    f: obj.f,
+    d: obj.d,
+  };
+}
+
+/** @deprecated Use keyset cursors via DataStore.query() instead of offset pagination. */
 export function encodeCursor(index: number): string {
   return Buffer.from(JSON.stringify({ offset: index }), 'utf8').toString('base64url');
 }
 
+/** @deprecated Use decodeKeysetCursor() instead of offset pagination. */
 export function decodeCursor(cursor?: string): number {
   if (!cursor) return 0;
   try {
@@ -46,6 +124,7 @@ export function decodeCursor(cursor?: string): number {
   }
 }
 
+/** @deprecated Use DataStore.query() with keyset cursor pagination instead. */
 export function paginateArray<T>(
   items: T[],
   limit: number,

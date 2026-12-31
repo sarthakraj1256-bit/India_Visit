@@ -212,8 +212,10 @@ describe('Firebase Rules, Blueprint & Secrets Static Policy Verification', () =>
       entities?: Record<string, unknown>;
       firestore?: Record<string, unknown>;
     };
-    expect(Object.keys(bp.entities ?? {}).length).toBe(20);
-    expect(Object.keys(bp.firestore ?? {}).length).toBe(20);
+    expect(Object.keys(bp.entities ?? {}).length).toBe(22);
+    expect(Object.keys(bp.firestore ?? {}).length).toBe(22);
+    expect(bp.entities).toHaveProperty('TripPlan');
+    expect(bp.entities).toHaveProperty('SharedItinerary');
     expect(envExample).not.toMatch(/AIza[0-9A-Za-z_-]{20,}/);
     expect(envExample).not.toContain('BEGIN PRIVATE KEY');
     expect(envExample).toContain('GEMINI_API_KEY=');

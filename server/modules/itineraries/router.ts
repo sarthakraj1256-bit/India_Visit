@@ -7,12 +7,12 @@ import {
   updateItinerarySchema,
 } from '../../../shared/schemas';
 import { TRIP_TERMINAL_STATUSES } from '../../../shared/constants';
-import type { DataStore } from '../../repositories/store';
+import type { DataStore, StoreFilter } from '../../repositories/store';
 import { getAuth } from '../../middleware/auth';
 import { assertOwnerOrRoles, requirePermission, requireVerifiedEmail } from '../../middleware/rbac';
 import { validateBody, validateParams, validateQuery } from '../../middleware/validate';
 import { ConflictError, NotFoundError } from '../../config/errors';
-import { newId, paginateArray, sendSuccess } from '../../utils/sanitize';
+import { newId, sendSuccess } from '../../utils/sanitize';
 
 const itineraryQuerySchema = paginationQuerySchema.extend({
   tripId: idString.optional(),
@@ -30,18 +30,21 @@ export function createItinerariesRouter(store: DataStore): Router {
         sortOrder: 'asc' | 'desc';
         tripId?: string;
       };
-      const all = await store.list('itineraries', 200);
       const canViewAll =
         auth.role === 'support_agent' || auth.role === 'admin' || auth.role === 'super_admin';
-      const scoped = all
-        .filter((it) => (canViewAll ? true : it.ownerId === auth.uid))
-        .filter((it) => (!q.tripId || it.tripId === q.tripId))
-        .sort((a, b) =>
-          q.sortOrder === 'asc'
-            ? a.createdAt.localeCompare(b.createdAt)
-            : b.createdAt.localeCompare(a.createdAt)
-        );
-      const page = paginateArray(scoped, q.limit, q.cursor);
+      const filters: StoreFilter[] = [];
+      if (!canViewAll) {
+        filters.push({ field: 'ownerId', op: '==', value: auth.uid });
+      }
+      if (q.tripId) {
+        filters.push({ field: 'tripId', op: '==', value: q.tripId });
+      }
+      const page = await store.query('itineraries', {
+        filters,
+        orderBy: [{ field: 'createdAt', direction: q.sortOrder }],
+        limit: q.limit,
+        cursor: q.cursor,
+      });
       sendSuccess(res, 200, page.items, {
         limit: q.limit,
         nextCursor: page.nextCursor,

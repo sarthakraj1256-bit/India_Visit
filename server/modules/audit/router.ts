@@ -4,7 +4,7 @@ import type { AuditService } from './service';
 import { requirePermission } from '../../middleware/rbac';
 import { validateQuery } from '../../middleware/validate';
 import { ForbiddenError } from '../../config/errors';
-import { paginateArray, sendSuccess } from '../../utils/sanitize';
+import { sendSuccess } from '../../utils/sanitize';
 
 export function createAuditRouter(audit: AuditService): Router {
   const router = Router();
@@ -18,16 +18,23 @@ export function createAuditRouter(audit: AuditService): Router {
         const q = res.locals.validatedQuery as {
           limit: number;
           cursor?: string;
+          sortOrder: 'asc' | 'desc';
           actorUid?: string;
           resourceType?: string;
           outcome?: 'success' | 'denied' | 'failure';
         };
-        const items = await audit.list({
-          actorUid: q.actorUid,
-          resourceType: q.resourceType,
-          outcome: q.outcome,
-        });
-        const page = paginateArray(items, q.limit, q.cursor);
+        const page = await audit.listPaged(
+          {
+            actorUid: q.actorUid,
+            resourceType: q.resourceType,
+            outcome: q.outcome,
+          },
+          {
+            limit: q.limit,
+            cursor: q.cursor,
+            sortOrder: q.sortOrder,
+          }
+        );
         sendSuccess(res, 200, page.items, {
           limit: q.limit,
           nextCursor: page.nextCursor,

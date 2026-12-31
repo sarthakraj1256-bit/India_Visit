@@ -9,7 +9,7 @@ import { getAuth } from '../../middleware/auth';
 import { requirePermission } from '../../middleware/rbac';
 import { validateBody, validateParams, validateQuery } from '../../middleware/validate';
 import { ForbiddenError, NotFoundError } from '../../config/errors';
-import { newId, paginateArray, sendSuccess } from '../../utils/sanitize';
+import { newId, sendSuccess } from '../../utils/sanitize';
 
 export function createNotificationsRouter(store: DataStore): Router {
   const router = Router();
@@ -17,12 +17,17 @@ export function createNotificationsRouter(store: DataStore): Router {
   router.get('/', validateQuery(paginationQuerySchema), async (_req, res, next) => {
     try {
       const auth = getAuth(res);
-      const q = res.locals.validatedQuery as { limit: number; cursor?: string };
-      const all = await store.list('notifications', 200);
-      const mine = all
-        .filter((n) => n.recipientUid === auth.uid)
-        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-      const page = paginateArray(mine, q.limit, q.cursor);
+      const q = res.locals.validatedQuery as {
+        limit: number;
+        cursor?: string;
+        sortOrder: 'asc' | 'desc';
+      };
+      const page = await store.query('notifications', {
+        filters: [{ field: 'recipientUid', op: '==', value: auth.uid }],
+        orderBy: [{ field: 'createdAt', direction: q.sortOrder }],
+        limit: q.limit,
+        cursor: q.cursor,
+      });
       sendSuccess(res, 200, page.items, {
         limit: q.limit,
         nextCursor: page.nextCursor,

@@ -9,7 +9,7 @@ import { getAuth } from '../../middleware/auth';
 import { assertOwnerOrRoles, requirePermission, requireVerifiedEmail } from '../../middleware/rbac';
 import { validateBody, validateParams, validateQuery } from '../../middleware/validate';
 import { NotFoundError } from '../../config/errors';
-import { paginateArray, sendSuccess } from '../../utils/sanitize';
+import { sendSuccess } from '../../utils/sanitize';
 
 export function createUsersRouter(store: DataStore): Router {
   const router = Router();
@@ -60,13 +60,11 @@ export function createUsersRouter(store: DataStore): Router {
           cursor?: string;
           sortOrder: 'asc' | 'desc';
         };
-        const all = await store.list('users', 200);
-        all.sort((a, b) =>
-          query.sortOrder === 'asc'
-            ? a.createdAt.localeCompare(b.createdAt)
-            : b.createdAt.localeCompare(a.createdAt)
-        );
-        const page = paginateArray(all, query.limit, query.cursor);
+        const page = await store.query('users', {
+          orderBy: [{ field: 'createdAt', direction: query.sortOrder }],
+          limit: query.limit,
+          cursor: query.cursor,
+        });
         sendSuccess(res, 200, page.items, {
           limit: query.limit,
           nextCursor: page.nextCursor,

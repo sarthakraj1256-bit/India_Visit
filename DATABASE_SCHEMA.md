@@ -163,22 +163,25 @@ Firestore Auth tokens do **not** carry custom claims on Starter Tier projects. R
 
 ---
 
-## 4. Planned Composite Indexes (`firebase/firestore.indexes.json`)
+## 4. Composite Indexes (`firestore.indexes.json` / `firebase/firestore.indexes.json`)
 
-| Collection | Fields Indexed | Order | Query Purpose |
-| :--- | :--- | :--- | :--- |
-| `destinations` | `status`, `budgetTier`, `name` | ASC, ASC, ASC | Filtered published destination catalog |
-| `destinations` | `status`, `themeTags` (ARRAY_CONTAINS), `name` | ASC, CONTAINS, ASC | Browse by theme (heritage, wellness, culinary) |
-| `experiences` | `destinationId`, `status`, `category` | ASC, ASC, ASC | Experiences inside a destination |
-| `experiences` | `partnerUid`, `status`, `updatedAt` | ASC, ASC, DESC | Partner portal listing |
-| `itineraries` | `ownerId`, `status`, `updatedAt` | ASC, ASC, DESC | Traveller's trip dashboard |
-| `itineraries` | `assignedConciergeUid`, `status`, `updatedAt` | ASC, ASC, DESC | Concierge active queue |
-| `conciergeThreads` | `userId`, `status`, `updatedAt` | ASC, ASC, DESC | Traveller thread list |
-| `supportTickets` | `status`, `priority`, `createdAt` | ASC, ASC, DESC | Staff escalation inbox |
-| `advisories` | `active`, `severity`, `effectiveFrom` | ASC, ASC, DESC | Active advisories feed |
-| `auditLogs` | `actorUid`, `createdAt` | ASC, DESC | Admin forensic timeline |
+The active index configuration contains **58 composite indexes** across **11 collections**, wired in `firebase.json` (`"indexes": "firestore.indexes.json"`). Key query families:
 
-*On Firestore Enterprise, append `documentId()` (`__name__`) to `orderBy` cursors for deterministic pagination.*
+| Collection | Count | Indexed Query Shapes |
+| :--- | :--- | :--- |
+| `trips` | 2 | `(ownerId, createdAt DESC/ASC)` |
+| `tripPlans` | 1 | `(ownerId, updatedAt DESC)` |
+| `itineraries` | 6 | `(ownerId, createdAt DESC/ASC)`, `(ownerId, tripId, createdAt DESC/ASC)`, `(tripId, createdAt DESC/ASC)` |
+| `bookings` | 17 | Scoped by `travellerId`, `providerId`, `status`, `tripId` with `createdAt` / `preferredDate` |
+| `notifications` | 2 | `(recipientUid, createdAt DESC/ASC)` |
+| `supportTickets` | 2 | `(ownerId, createdAt DESC/ASC)` |
+| `providers` | 2 | `(verificationStatus, createdAt DESC/ASC)` |
+| `organisationMembers` | 2 | `(organisationId, status, createdAt DESC/ASC)` |
+| `destinations` | 8 | `(status, name ASC/DESC)`, `(status, createdAt DESC/ASC)`, `(status, category/state/slug, name)` |
+| `experiences` | 8 | `(status, createdAt DESC/ASC)`, `(status, title)`, `(status, priceHintUsd)`, `(status, destinationId/providerId/category, createdAt DESC)` |
+| `auditLogs` | 8 | Combinations of `actorUid`, `resourceType`, `outcome` with `createdAt DESC/ASC` |
+
+*Every backend `store.query()` call appends `documentId()` (`__name__`) in matching sort direction for deterministic keyset pagination.*
 
 ---
 

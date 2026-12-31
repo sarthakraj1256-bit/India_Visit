@@ -6,12 +6,12 @@ import {
   updateTripSchema,
 } from '../../../shared/schemas';
 import { TRIP_TERMINAL_STATUSES, TRIP_TRANSITIONS } from '../../../shared/constants';
-import type { DataStore } from '../../repositories/store';
+import type { DataStore, StoreFilter } from '../../repositories/store';
 import { getAuth } from '../../middleware/auth';
 import { assertOwnerOrRoles, requirePermission, requireVerifiedEmail } from '../../middleware/rbac';
 import { validateBody, validateParams, validateQuery } from '../../middleware/validate';
 import { ConflictError, NotFoundError, ValidationError } from '../../config/errors';
-import { newId, paginateArray, sendSuccess } from '../../utils/sanitize';
+import { newId, sendSuccess } from '../../utils/sanitize';
 
 export function createTripsRouter(store: DataStore): Router {
   const router = Router();
@@ -24,16 +24,17 @@ export function createTripsRouter(store: DataStore): Router {
         cursor?: string;
         sortOrder: 'asc' | 'desc';
       };
-      const all = await store.list('trips', 200);
       const canViewAll =
         auth.role === 'support_agent' || auth.role === 'admin' || auth.role === 'super_admin';
-      const scoped = canViewAll ? all : all.filter((t) => t.ownerId === auth.uid);
-      scoped.sort((a, b) =>
-        query.sortOrder === 'asc'
-          ? a.createdAt.localeCompare(b.createdAt)
-          : b.createdAt.localeCompare(a.createdAt)
-      );
-      const page = paginateArray(scoped, query.limit, query.cursor);
+      const filters: StoreFilter[] = canViewAll
+        ? []
+        : [{ field: 'ownerId', op: '==', value: auth.uid }];
+      const page = await store.query('trips', {
+        filters,
+        orderBy: [{ field: 'createdAt', direction: query.sortOrder }],
+        limit: query.limit,
+        cursor: query.cursor,
+      });
       sendSuccess(res, 200, page.items, {
         limit: query.limit,
         nextCursor: page.nextCursor,
